@@ -1,3 +1,5 @@
+> **Archive.** Images 1-21 are done and in the game. Everything still to make is in `CHATGPT_PROMPTS.md`.
+
 # ChatGPT prompts: walk-ins, Horlicks tin, opening backgrounds (2026-10-25)
 
 What they are for: `docs/specs/opening-and-art-plan.md`. Style rules: `docs/ART_BIBLE.md`.

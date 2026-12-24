@@ -1,3 +1,5 @@
+> What is still to make, with prompts: `CHATGPT_PROMPTS.md` (2026-12-24). This list is the older inventory.
+
 # Asset list: everything for a smooth game (2026-10-23)
 
 How to make them: same style and pipeline as `docs/ART_BIBLE.md`.

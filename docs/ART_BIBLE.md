@@ -32,7 +32,7 @@ Every piece of art should look like it came from the same hand. The style refere
 > Plain flat white background, no shadow, no text, no speech bubble, no logos, no flags,
 > no landmarks, nothing on the floor. One character only, centred, nothing touching the edges.
 
-## Ready-to-paste prompts (still missing)
+## Older prompts (the current ones: `docs/art/CHATGPT_PROMPTS.md`)
 
 ### The four sec school kids, one image each
 Uniform for all: white short-sleeve school shirt with a small pocket badge, navy shorts (boys) or navy pleated skirt (girls), white socks, navy canvas shoes.
