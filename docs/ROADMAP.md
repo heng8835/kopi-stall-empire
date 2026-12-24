@@ -20,7 +20,7 @@ What we don't know yet matters more than what's missing:
 | Me | Make a one-page form for testers: 6 short questions |
 | You | Play Days 1–5 on your phone. Rough notes are fine |
 | You | Send the link to 5 people: at least 2 who don't play games, and 1 who will be strict about the Singlish and Mandarin |
-| You | Art images 1–4 (`docs/art/CHATGPT_PROMPTS.md`) |
+| You | Art image 1 first, then group A, images 1–15 (`docs/art/CHATGPT_PROMPTS.md`; gaps shown in `docs/art/gap-sheet.html`) |
 
 **Done when:** the whole month plays with no freeze or dead end, 4 of 5 testers finish Day 1 without help, and 3 of 5
 choose to play Day 3.
@@ -33,7 +33,7 @@ Their notes come first. After that, what we already know:
 2. Fewer cards each morning and a shorter results card.
 3. Goals that stretch you. Today most finish by themselves.
 4. A more forgiving first pour.
-5. Art group B, then C, as it arrives.
+5. Art groups B (sharper people) and C (story pictures), as they arrive.
 
 **Done when:** no tester gets stuck in the same place twice, and your strict reader is happy with the dialogue.
 
@@ -42,7 +42,7 @@ Their notes come first. After that, what we already know:
 |---|---|
 | You | Decide the drink names (see below) |
 | You | Check your Suno plan: a public game needs music rights that cover it |
-| You | Art images 21–22 (cover and icon), and create the itch.io page and account |
+| You | Art images 32–33 (cover and icon), and create the itch.io page and account |
 | Me | The itch.io build, page text, screenshots, a short gameplay clip and a feedback link in the game |
 | Me | A "save code" so players can move or back up their month |
 | You | Post it: TikTok, Xiaohongshu, Singapore Reddit |
@@ -70,7 +70,7 @@ Month 1 stays free. The full game (Months 1–3) at about US$5 on itch.io, then 
    public launch (for example "Malt-O" and "Malted Milk"). It's a small job now and a painful one later. I'm not a
    lawyer; keeping them is a risk you would be choosing.
 2. **Who the 5 testers are.**
-3. **Launch before or after art group B?** My pick: before. Emoji in the shop won't stop anyone from enjoying it.
+3. **Launch before or after the new art?** My pick: after group A (no more code shapes or emoji), before C and D.
 
 ## Not doing for now
 More simulated player rounds (real people tell us more), new drinks or machines, walk cycles, a mobile app, accounts
