@@ -10,13 +10,13 @@ take the whole month. It's live on GitHub Pages.
 What we don't know yet matters more than what's missing:
 - **As far as I know, no real person has tested it but you.** All six playtest rounds were simulated players. In round 6 they gave
   fun 7.0 out of 10 and "would come back" 7.0.
-- **No playtest report covers Days 20–30,** including the finale. The fame and money pace there comes from a model.
+- **Days 20–30 have only been played by a bot.** They work, but nobody has said if they're fun, and there is nothing left to buy by then.
 - **No Singaporean reader has checked the dialogue,** which is the heart of the game.
 
 ## Stage 1: Prove the month (now)
 | Who | What |
 |---|---|
-| Me | Play all 30 days through for real, with no day-jumping. Fix whatever breaks, and check the real fame and money pace |
+| Me | ✅ Done 2026-12-24: all 30 days played by a bot with real touches, 4 bugs fixed (`docs/playtest/2026-12-24-full-month.md`) |
 | Me | Make a one-page form for testers: 6 short questions |
 | You | Play Days 1–5 on your phone. Rough notes are fine |
 | You | Send the link to 5 people: at least 2 who don't play games, and 1 who will be strict about the Singlish and Mandarin |

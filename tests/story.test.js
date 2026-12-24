@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { eventsFor, visibleBeats, applyChoice, endingFor, fill, scriptFor } from '../src/systems/story.js';
+import { eventsFor, storiesOwed, visibleBeats, applyChoice, endingFor, fill, scriptFor } from '../src/systems/story.js';
 
 const events = [
   { id: 'a', day: 1, when: 'start' },
@@ -11,6 +11,15 @@ describe('story', () => {
   it('finds the episode for a day and moment', () => {
     expect(eventsFor(events, 1, 'end').map((e) => e.id)).toEqual(['b']);
     expect(eventsFor(events, 2, 'mid')).toEqual([]);
+  });
+
+  it('a story the day was too busy for still plays at closing', () => {
+    expect(storiesOwed(events, 3, new Set()).map((e) => e.id)).toEqual(['c']);
+    expect(storiesOwed(events, 3, new Set(['mid']))).toEqual([]);
+    expect(storiesOwed(events, 3, new Set(['mid']), { id: 'guest' }).map((e) => e.id)).toEqual(['guest']); // came in, never served
+    expect(storiesOwed(events, 1, new Set(['start']))).toEqual([]); // tonight's own story isn't owed
+    const guest = [{ id: 'g', day: 2, when: 'mid', prelude: [{ text: '1' }], beats: [{ text: '2' }] }];
+    expect(storiesOwed(guest, 2, new Set())[0].beats.map((b) => b.text)).toEqual(['1', '2']);
   });
 
   it('shows [if] lines only when a flag is set', () => {

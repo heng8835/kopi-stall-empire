@@ -38,6 +38,16 @@ export function nextEpisode(events, ep) {
   return events.filter((e) => e.ep > ep.ep).sort((a, b) => a.ep - b.ep || (later(a, b) ? 1 : -1))[0] ?? null;
 }
 
+// Episodes today that never got their quiet moment, to play at closing before tonight's: a guest who never reached
+// the counter, then any morning or midday one still waiting (a busy day skipped EP4 in the 30-day run, 2026-12-24).
+export function storiesOwed(events, day, done, guest = null) {
+  const missed = ['start', 'mid']
+    .filter((when) => !done.has(when))
+    .flatMap((when) => eventsFor(events, day, when).slice(0, 1))
+    .map((ep) => (ep.prelude ? { ...ep, beats: [...ep.prelude, ...ep.beats], prelude: undefined } : ep));
+  return [...(guest ? [guest] : []), ...missed];
+}
+
 // Fill {owner}, {rating}, ... in a line.
 export const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
 

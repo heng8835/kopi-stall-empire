@@ -58,6 +58,23 @@ describe('the coach (next step)', () => {
     expect(nextStep(pour(newCup(), 'kopi', hold('kopi', 0.95)), parseOrder('Kopi peng'), 'X').bin).toBe(true);
   });
 
+  it('a half-made cup is never past saving, so its label stays with its customer', () => {
+    const spec = parseOrder('Kopi peng tapau');
+    const cup = newCup();
+    const going = () => expect(nextStep(cup, spec, 'Rider').bin).toBeFalsy();
+    pour(cup, 'kopi', hold('kopi', 0.69));
+    going();
+    pour(cup, 'condensed', hold('condensed', 0.89));
+    going();
+    for (let i = 0; i < 6; i++) stirStep(cup);
+    going();
+    addIce(cup);
+    going();
+    // but a finished Kopi O for a Kopi customer is
+    const wrong = pour(pour(newCup(), 'kopi', hold('kopi', 0.95)), 'sugar', hold('sugar', 0.89));
+    expect(nextStep(wrong, parseOrder('Kopi'), 'Uncle').bin).toBe(true);
+  });
+
   it('C drinks: evap then sugar; wrong milk says bin it', () => {
     const cup = pour(newCup(), 'kopi', hold('kopi', 0.95));
     expect(step(cup, 'Kopi C')).toBe('Evap milk till C · NORMAL');

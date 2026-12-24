@@ -31,7 +31,7 @@ import { createDayState, applyServe, applyTimeout, formatMoney, customersForFame
 import { weightedPick } from '../systems/random.js';
 import { placeArrival, frontCanTake, daySchedule } from '../systems/queue.js';
 import { newRun, nextDay, loadRun, saveRun, auntyRating, monthOver, MONTH_DAYS, checkpoint, midDayOf, dayClock, updateBest } from '../systems/run.js';
-import { eventsFor, applyChoice } from '../systems/story.js';
+import { eventsFor, applyChoice, storiesOwed } from '../systems/story.js';
 import { EVENTS } from '../data/events.js';
 import { startDay, logEvent, finishDay, summarize } from '../systems/playlog.js';
 import { Tutorial } from '../systems/tutorial.js';
@@ -730,9 +730,10 @@ export default class StallScene extends Phaser.Scene {
     const done = (c) => c.state === 'gone' || c.served >= c.n;
     for (const sl of this.slots) if (sl.cup && sl.ticket && done(sl.ticket.c)) this.assignCup(sl);
     // a cup that's wrong for its customer but right for someone else waiting is theirs (round 5: a Kopi O
-    // labelled for the Kopi customer)
+    // labelled for the Kopi customer). Only once it can't be saved: a half-made Kopi peng tapau kept turning into
+    // the next person's Kopi peng (30-day run, 2026-12-24)
     for (const sl of this.slots) {
-      if (!sl.cup?.base || !sl.ticket || sl.cup.demo || gradeCup(sl.cup, sl.ticket.spec).tier !== 'oops') continue;
+      if (!sl.cup?.base || !sl.ticket || sl.cup.demo || !nextStep(sl.cup, sl.ticket.spec, sl.ticket.who).bin) continue;
       const fan = this.waitingCustomers().find((c) => c !== sl.ticket.c && this.cupsOwed(c, sl) > 0 && gradeCup(sl.cup, c.spec).tier !== 'oops');
       if (fan) {
         sl.ticket = { c: fan, spec: fan.spec, who: this.whoOf(fan) };
@@ -1961,7 +1962,7 @@ export default class StallScene extends Phaser.Scene {
         res.tip += extra;
         this.econ.money += extra;
         this.econ.earnedToday += extra;
-        this.econ.tipsToday += extra;
+        this.econ.tipsToday += parts.reduce((sum, [n, v]) => sum + (n === 'Tip Jar' || n === 'Tarik master' ? v : 0), 0); // the rest is a dearer drink: sales
         this.econ.perkEarned = (this.econ.perkEarned ?? 0) + extra; // "your upgrades earned" on the day-end card
       }
     }
@@ -2837,10 +2838,10 @@ export default class StallScene extends Phaser.Scene {
     this.goalCheck(); // "nobody walks out" is judged now
     this.rating = this.todayRating();
     // tonight's story first (with the stall still open behind it), then the shutter, then the summary
-    const owed = this.guestEpisode;
+    const owed = storiesOwed(EVENTS, this.day, this.storyDone, this.guestEpisode);
     const shutter = () => this.closeShutter(() => this.showSummary());
-    const story = () => this.playStory('end', shutter);
-    this.time.delayedCall(600, () => (owed ? this.playEpisode(owed, story) : story()));
+    const story = () => (owed.length ? this.playEpisode(owed.shift(), story) : this.playStory('end', shutter));
+    this.time.delayedCall(600, story);
   }
 
   showSummary() {

@@ -44,7 +44,7 @@ describe('the month curve', () => {
 
   it('a steady player gets there at the very end, or just misses', () => {
     const { reached, fame } = month(PLAYERS.steady);
-    expect(reached === null ? fame : 200).toBeGreaterThanOrEqual(170);
+    expect(reached === null ? fame : TUNING.empireFame).toBeGreaterThanOrEqual(170);
     if (reached !== null) expect(reached).toBeGreaterThanOrEqual(26);
   });
 
@@ -63,8 +63,8 @@ describe('the month curve', () => {
   });
 
   it('the tracker counts up to the Empire, then says so', () => {
-    expect(empireLine(134.7)).toBe('Empire 名气 134/200 ▰▰▰▰▰▰▱▱▱▱');
-    expect(empireLine(199.9)).toMatch(/199\/200 ▰{9}▱$/);
-    expect(empireLine(200)).toMatch(/^Empire ready!/);
+    expect(empireLine(134.7)).toBe('Empire 名气 134/220 ▰▰▰▰▰▰▱▱▱▱');
+    expect(empireLine(219.9)).toMatch(/219\/220 ▰{9}▱$/);
+    expect(empireLine(220)).toMatch(/^Empire ready!/);
   });
 });

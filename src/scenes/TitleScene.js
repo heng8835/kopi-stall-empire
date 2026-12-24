@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { EVENTS } from '../data/events.js';
 import { openingSeen } from './OpeningScene.js';
 import { GAME_W, GAME_H, COLORS } from '../config.js';
 import { addText } from '../systems/text.js';
@@ -66,8 +67,9 @@ export default class TitleScene extends Phaser.Scene {
       // well away from Continue, and it asks first
       makeButton(this, 8, 8, 104, 24, 'New month…', () => this.confirmRestart(run), { size: 11 });
     } else {
-      if (run) addText(this, cx, 484, 'Month 1 complete ✓  完', { size: 13, bold: true, color: '#2f7a3a', origin: 0.5 });
-      makeButton(this, cx - 110, 500, 220, 58, 'Open stall  开档!', () => this.start(newRun()), { size: 20, bold: true, fill: 0xbfe3c0 });
+      const ending = run && EVENTS.find((e) => e.endings)?.endings.find((e) => e.id === run.ending);
+      if (run) addText(this, cx, 492, `Month 1 complete ✓  ${ending?.title ?? '完'}`, { size: 14, bold: true, color: '#fff6dc', origin: 0.5 }).setStroke('#3a2414', 4);
+      makeButton(this, cx - 110, 508, 220, 54, run ? 'New month  再来一次' : 'Open stall  开档!', () => this.start(newRun()), { size: 20, bold: true, fill: 0xbfe3c0 });
     }
 
     // Returning players can replay Uncle Tan's Day-1 notes.

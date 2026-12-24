@@ -23,7 +23,7 @@ export const TUNING = {
   // Tuned so the Empire takes the month (round 6: Fame 70 came on Day 7): tests/monthCurve.test.js.
   fameStart: 10,
   fameMax: 300,
-  empireFame: 200, // finish the month here: the Empire ending and a second stall
+  empireFame: 220, // finish the month here: the Empire ending and a second stall
   ourStallFame: 80,
   fameDelta: { perfect: 0.1, close: 0.05, oops: -0.1, timeout: -0.5 },
   fameForStars: [0, 2, 4, 4], // the day-end bonus for 1 / 2 / 3 stars (a day's work counts, even a rough one)
