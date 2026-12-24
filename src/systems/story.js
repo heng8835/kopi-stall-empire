@@ -14,6 +14,21 @@ export function shows(beat, flags) {
 
 export const visibleBeats = (beats = [], flags = []) => beats.filter((b) => shows(b, flags));
 
+// Who isn't on screen: at first everyone who has an `enter` line somewhere in the episode...
+export function offstageAtStart(ep) {
+  const options = ep.choice?.options ?? [];
+  const beats = [ep.prelude, ep.beats, ...options.map((o) => o.beats), ep.after, ...(ep.endings ?? []).map((e) => e.beats), ep.epilogue].flatMap((b) => b ?? []);
+  return new Set(beats.flatMap((b) => b.enter ?? []));
+}
+
+// ...then each line brings people in (`enter`) or takes them away (`leave`).
+export function offstageAfter(off, beat) {
+  const next = new Set(off);
+  for (const who of beat.enter ?? []) next.delete(who);
+  for (const who of beat.leave ?? []) next.add(who);
+  return next;
+}
+
 // Apply a choice to { flags, fame, money } and return the new state (fame clamped to 0-fameMax).
 export function applyChoice(state, option) {
   return {

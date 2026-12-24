@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { eventsFor, storiesOwed, visibleBeats, applyChoice, endingFor, fill, scriptFor } from '../src/systems/story.js';
+import { eventsFor, storiesOwed, visibleBeats, applyChoice, endingFor, fill, scriptFor, offstageAtStart, offstageAfter } from '../src/systems/story.js';
+import { EVENTS, CAST } from '../src/data/events.js';
 
 const events = [
   { id: 'a', day: 1, when: 'start' },
@@ -66,5 +67,37 @@ describe('下集 teaser', () => {
     expect(nextEpisode(EVENTS, byId('ep14-father-son')).ep).toBe(15);
     expect(nextEpisode(EVENTS, byId('ep15-the-tin'))).toBe(null);
     expect(EVENTS.filter((e) => e.caption).map((e) => e.ep)).toEqual([15]); // no spoiler captions
+  });
+});
+
+// Episode 11 said "The uncle is gone" with him still at the counter, and Episode 14 showed Uncle Tan before its reveal
+describe('who is on screen in an episode', () => {
+  const at = (id, words) => {
+    const ep = EVENTS.find((e) => e.id === id);
+    let off = offstageAtStart(ep);
+    for (const b of [...ep.beats, ...(ep.after ?? [])]) {
+      off = offstageAfter(off, b);
+      if (b.text.includes(words)) return off;
+    }
+    throw new Error(`no line "${words}"`);
+  };
+  it('the rain uncle leaves, and the kids only come in on their line', () => {
+    expect([...at('ep11-rain-uncle', 'Sudden storm')].sort()).toEqual(['darren', 'weiLing']);
+    expect([...at('ep11-rain-uncle', 'The kids burst in')]).toEqual([]);
+    expect([...at('ep11-rain-uncle', 'The uncle is gone')]).toEqual(['rainUncle']);
+    expect([...at('ep11-rain-uncle', 'name tag')]).toEqual(['rainUncle']);
+  });
+  it('keeps late arrivals hidden until their line', () => {
+    expect(at('ep14-father-son', '…Pa?').has('uncleTan')).toBe(true);
+    expect(at('ep14-father-son', 'all along').has('uncleTan')).toBe(false);
+    expect(at('ep12-fire', 'Smoke pours').has('kenneth')).toBe(true);
+    expect(at('ep12-fire', 'holding a bucket').has('kenneth')).toBe(false);
+    expect(at('ep9-inspection', 'cash drawer').has('darren')).toBe(true);
+  });
+  it('only names people in the cast', () => {
+    for (const ep of EVENTS) {
+      const all = [ep.prelude, ep.beats, ...(ep.choice?.options ?? []).map((o) => o.beats), ep.after, ep.epilogue].flatMap((b) => b ?? []);
+      for (const who of all.flatMap((b) => [...(b.enter ?? []), ...(b.leave ?? [])])) expect(CAST[who], who).toBeTruthy();
+    }
   });
 });

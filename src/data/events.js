@@ -12,6 +12,8 @@ import { TUNING } from './stallTuning.js';
 //                        moment at the stall the guest walks in and `beats` play without a second title
 //   rush                 optional: this many extra customers arrive right after the episode
 //   beats                [{ who, text, if?, name?, silhouette?, show? }] — who: a CAST key, 'narrator' or 'note';
+//                        enter / leave: [CAST keys] who walk in / are gone from this line on (whoever has an `enter`
+//                        isn't on screen before it, so nobody spoils a reveal)
 //                        show: a prop on the counter ('tin', or 'tinOyen' = Oyen asleep on the tin)
 //   choice {options}     [{ label, flags?, fame?, money? (cents), beats? }] — shown after `beats`
 //                        guestPays? (cents: all the episode's guest pays today), guestCups? (they buy fewer),
@@ -235,7 +237,7 @@ export const EVENTS = [
       { who: 'inspector', text: 'Is that… a CAT?' },
       { who: 'auntyLim', text: 'Ah Huat. Primary 4. You still owe me 40 cents for Milo.' },
       { who: 'inspector', text: '(sweating) …C-Canteen Aunty Lim?!' },
-      { who: 'darren', text: '(passing by) See? Owing is tradition!', if: 'kidsOwe' },
+      { who: 'darren', enter: ['darren'], text: '(passing by) See? Owing is tradition!', if: 'kidsOwe' },
     ],
     choice: {
       options: [
@@ -276,11 +278,11 @@ export const EVENTS = [
       { who: 'rainUncle', text: 'Kopi O. Like last time.' },
       { who: 'owner', text: 'Last time? Sorry uncle, I don\'t think I\'ve —' },
       { who: 'rainUncle', text: '(sips) Sugar a bit too much. But… got soul.' },
-      N('The kids burst in, soaking wet.'),
+      N('The kids burst in, soaking wet.', { enter: ['weiLing', 'darren'] }),
       { who: 'weiLing', text: 'Twenty cents. Plus interest. (a coin taped to a card: "Interest = 1 drawing")', if: 'kidsOwe' },
       { who: 'darren', text: 'We made you something! (a hand-painted poster: "BEST STALL IN THE WORLD")', if: 'kidsFree' },
       { who: 'weiLing', text: 'My school project: "Why that stall is strict but fair." I got an A. Thank you, boss.', if: 'kidsNo' },
-      N('The rain stops. The uncle is gone. His umbrella is still hooked on the counter.'),
+      N('The rain stops. The uncle is gone. His umbrella is still hooked on the counter.', { leave: ['rainUncle'] }),
       N('The name tag on the handle says: TAN.'),
     ],
   },
@@ -303,7 +305,7 @@ export const EVENTS = [
       N('But Ah Gong is already there. Retired bus captain. Fire-safety certified. Whoosh. Done.'),
       { who: 'auntyLim', text: '(finally looks up at him) …Not bad.' },
       N('Ah Gong turns red. Not from the fire.'),
-      N('Kenneth is there too, soot on his face, holding a bucket.'),
+      N('Kenneth is there too, soot on his face, holding a bucket.', { enter: ['kenneth'] }),
       { who: 'kenneth', text: 'My father\'s stall cannot burn.' },
       { who: 'owner', text: '…Your FATHER\'S stall?' },
     ],
@@ -340,7 +342,7 @@ export const EVENTS = [
       { who: 'kenneth', text: 'Then I told him kopi stall is a dead end. And I left.' },
       N('Thunder. An umbrella shakes off at the counter.'),
       { who: 'kenneth', text: '…Pa?' },
-      { who: 'uncleTan', text: 'Day 30 never reach yet. Why everybody so kan cheong ?' },
+      { who: 'uncleTan', enter: ['uncleTan'], text: 'Day 30 never reach yet. Why everybody so kan cheong ?' },
       N('The rain uncle was Uncle Tan all along — checking on his stall. And on you.'),
     ],
     choice: {

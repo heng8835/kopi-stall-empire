@@ -6,7 +6,7 @@ import { fitCamera } from '../systems/view.js';
 import { addSprite } from '../systems/sprites.js';
 import { makeButton, layoutLine, showGlossary } from '../systems/ui.js';
 import { play } from '../systems/sfx.js';
-import { visibleBeats, endingFor, fill, nextEpisode } from '../systems/story.js';
+import { visibleBeats, endingFor, fill, nextEpisode, offstageAtStart, offstageAfter } from '../systems/story.js';
 
 const GLOSS_SETTLE_MS = 900; // see openGlossary
 
@@ -71,7 +71,8 @@ export default class DramaScene extends Phaser.Scene {
     this.glossaryOpen = false;
     this.lastWho = null;
     this.bornAt = this.time.now;
-    this.cast = this.castOf(data.ep);
+    this.cast = this.castOf(data.ep);
+    this.offstage = offstageAtStart(data.ep); // not arrived yet, or already gone
     // EP1 finds Oyen asleep on Uncle Tan's tin: he's only ever drawn there, never awake beside it
     this.oyenOnTin = [...(this.d.ep.beats ?? []), ...(this.d.ep.after ?? [])].some((b) => b.show === 'tinOyen');
 
@@ -120,7 +121,7 @@ export default class DramaScene extends Phaser.Scene {
   // aside = something stands on the counter in the middle (the tin): everyone steps to the sides.
   castRow({ except = null, dim = false, hideOyen = false, aside = false } = {}) {
     // an episode that finds Oyen asleep on the tin never shows him awake at the counter too (the owner, 2026-11-09)
-    const people = this.cast.filter((m) => m.who !== except && !((hideOyen || this.oyenOnTin) && m.who === 'oyen'));
+    const people = this.cast.filter((m) => m.who !== except && !this.offstage.has(m.who) && !((hideOyen || this.oyenOnTin) && m.who === 'oyen'));
     if (!people.length) return [];
     const front = !except;
     const n = people.length;
@@ -225,6 +226,7 @@ export default class DramaScene extends Phaser.Scene {
     const fresh = this.lastWho === null; // first line after the title card
     const newSpeaker = beat.who !== this.lastWho;
     this.lastWho = beat.who;
+    this.offstage = offstageAfter(this.offstage, beat);
     this.clear();
     const who = this.speaker(beat.who, beat);
     const text = fill(beat.text, this.d.vars);
