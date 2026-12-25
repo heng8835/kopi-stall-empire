@@ -98,7 +98,8 @@ const POUR_DWELL_MS = 140; // a pot only starts pouring once it has stopped over
 const SHAKE_FIRST_MS = 500; // powder held still over a drink starts to shake after this long...
 const SHAKE_MS = 420; // ...and the mountain grows once every this long (cup.js addPowder)
 const HEAP_POP = { 2: ['BIG!', 22], 3: ['HUGE!!', 28], 4: ['AVALANCHE!!!', 24] };
-const TOY_REST_MS = 650; // a tapped toy (Oyen, the bell) finishes before it answers again
+const AFTER_SERVE_MS = 2500; // no card this soon after a serve: the hand is already on its way to the next cup
+const TOY_REST_MS = 300; // a tapped toy (Oyen, the bell) finishes before it answers again
 const YUCK_LOVE_CHANCE = 0.2; // now and then somebody likes a horrible drink
 const POUR_STILL_PX = 12; // ...within this far (sweeping past a cup pours nothing)
 const SUMMARY_GRACE_MS = 1200; // the day-end card's buttons wake up after this
@@ -196,6 +197,7 @@ export default class StallScene extends Phaser.Scene {
     this.overtimeMs = 0;
     this.focusSlot = null;
     this.towelUsed = false;
+    this.servedAt = -Infinity; // time.now of the last serve (AFTER_SERVE_MS)
     this.toys = []; // props that answer a tap: { sprite, poke } (drawStallProps)
     this.shaking = null; // the powder, while it's in your hand (shakePowder)
     this.leaving = false;
@@ -272,8 +274,10 @@ export default class StallScene extends Phaser.Scene {
       // (once the shutter is up)
       const reveal = !midDayOf(this.run) && (this.run.bought ?? []).length;
       this.time.delayedCall(data?.morning ? (reveal ? 2700 : 1900) : 500, () => {
-        if (reveal) this.whenCalm(() => this.revealBought());
-        if (!midDayOf(this.run) && (this.twist || this.goal)) this.whenCalm(() => this.showToday());
+        const today = !midDayOf(this.run) && (this.twist || this.goal);
+        // back to back: a gap let the second card land under a finger reaching for Oyen (kid playtest 2026-12-25)
+        if (reveal) this.whenCalm(() => this.revealBought(() => today && this.showToday()));
+        else if (today) this.whenCalm(() => this.showToday());
         this.whenCalm(() => this.playStory('start'), false, 'story');
       });
     }
@@ -1569,7 +1573,7 @@ export default class StallScene extends Phaser.Scene {
   showNextCombo() {
     // calm hands only, not an empty tray: the card is for the cup you're about to make (round 4: waiting
     // for the tray brought the Milo Dinosaur card after the kids had their drinks)
-    if (!this.comboQueue.length || this.popups.length || !this.calm() || this.calmMs < CALM_MS) return;
+    if (!this.comboQueue.length || this.popups.length || !this.calm() || this.calmMs < CALM_MS || this.time.now - this.servedAt < AFTER_SERVE_MS) return;
     const c = this.comboQueue.shift();
     if (load('combosSeen', []).includes(c.orderText) || this.taughtAlready(c.spec)) return;
     // too late: they've left, or their cup is already under way (it stays unseen for another day)
@@ -1991,6 +1995,7 @@ export default class StallScene extends Phaser.Scene {
 
   serveCup(slot, c) {
     const cup = slot.cup;
+    this.servedAt = this.time.now;
     save('servedOnce', true);
     if (slot.stirring === cup) cup.stir = 1; // served while the spoon was still going: it was stirred
     let { tier, reasons } = gradeCup(cup, c.spec);
@@ -2047,11 +2052,13 @@ export default class StallScene extends Phaser.Scene {
     const sifu = tier === 'perfect' && !cup.demo && this.day >= TUNING.sifu.fromDay && isSifu(cup, c.spec);
     const sifuTip = sifu ? TUNING.sifu.tip : 0;
     if (sifu) this.econ.sifu = (this.econ.sifu ?? 0) + 1;
-    if (fTip + sifuTip) {
-      res.tip += fTip + sifuTip;
-      this.econ.money += fTip + sifuTip;
-      this.econ.earnedToday += fTip + sifuTip;
-      this.econ.tipsToday += fTip + sifuTip;
+    const huge = !!c.spec.topping && cup.powder && cup.heap >= 3 && tier !== 'oops' && !cup.demo; // a mountain worth showing off
+    const more = fTip + sifuTip + (huge ? TUNING.hugeHeapTip : 0);
+    if (more) {
+      res.tip += more;
+      this.econ.money += more;
+      this.econ.earnedToday += more;
+      this.econ.tipsToday += more;
     }
     // the coins float first, then the upgrades, then a new friendship level (one lane: laneFloat)
     if (res.paid + res.tip) {
@@ -2083,11 +2090,15 @@ export default class StallScene extends Phaser.Scene {
     this.time.delayedCall(420, () => play(yucky ? 'yuck' : tier === 'oops' ? 'oops' : tier === 'perfect' ? 'perfect' : 'tap'));
     const yucky = tier === 'oops' && isYucky(cup);
     const loved = yucky && Math.random() < YUCK_LOVE_CHANCE;
-    const reply = gift ? c.def.giftLine : loved ? UI.yuckLove : yucky ? Phaser.Utils.Array.GetRandom(UI.yuck) : pickLine(c.def.lines, tier, this.lineVars());
+    const reply = gift ? c.def.giftLine : loved ? UI.yuckLove : yucky ? Phaser.Utils.Array.GetRandom(UI.yuck) : huge ? Phaser.Utils.Array.GetRandom(UI.hugeHeap) : pickLine(c.def.lines, tier, this.lineVars());
     if (yucky) this.yuckFace(c);
-    else if (tier === 'oops') this.wobble([c], 4);
-    if (cup.powder && c.spec.topping && cup.heap >= 3 && tier !== 'oops') {
-      this.laneFloat(c, this.centerX(c), this.headTop(c) + 64, 'Biggest mountain EVER!', { size: 16, color: '#ffd23a', stroke: '#5a2e0e', sound: 'cheer' });
+    else if (tier === 'oops') {
+      this.wobble([c], 4);
+      this.headMark(c, '?!');
+    }
+    if (loved) this.econ.fame = clampFame(this.econ.fame - TUNING.fameDelta.oops); // they liked it: no fame lost
+    if (huge) {
+      this.laneFloat(c, this.centerX(c), this.headTop(c) + 64, `HUGE mountain! +${TUNING.hugeHeapTip}¢`, { size: 16, color: '#ffd23a', stroke: '#5a2e0e', sound: 'cheer' });
     }
     if (tier === 'perfect') this.log.events.at(-1).line = reply;
     this.showBubble(c, reply, 'reaction');
@@ -2096,7 +2107,7 @@ export default class StallScene extends Phaser.Scene {
     const label = { perfect: this.streak > 1 ? `Perfect ×${this.streak}!` : 'Perfect!', close: 'Close', oops: 'Oops' }[tier];
     const why = reasons.length ? ` — ${reasons.slice(0, 2).join(', ')}` : '';
     const pay = tier === 'oops' ? '  (not their drink: no charge)' : `  +${formatMoney(res.paid + res.tip)}`;
-    this.setFeedback(`${label}${why}${pay}`);
+    this.setFeedback(loved ? UI.yuckLoved : `${label}${why}${pay}`);
     this.goalCheck();
     this.refreshHud();
 
@@ -2148,7 +2159,7 @@ export default class StallScene extends Phaser.Scene {
   // A word that pops up over a cup and floats off ("SPILL!", "a bit more…").
   cupPop(slot, str, color, stroke, sound = null, size = null) {
     const t = addText(this, slot.x, CUP_BOTTOM - CUP_H - 36, str, { size: size ?? (str.length > 8 ? 14 : 18), bold: true, color, origin: 0.5 }).setDepth(60);
-    t.setStroke(stroke, 5).setScale(0.5);
+    t.setStroke(stroke, 5).setX(Phaser.Math.Clamp(slot.x, t.width / 2 + 6, GAME_W - t.width / 2 - 6)).setScale(0.5); // long words stay on the screen
     if (sound) play(sound);
     this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.out' });
     this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, delay: 900, duration: 600, onComplete: () => t.destroy() });
@@ -2280,10 +2291,11 @@ export default class StallScene extends Phaser.Scene {
   }
 
   // Oyen: a meow, a purr, his back, a swipe... in turn.
-  pokeOyen({ sprite: s, pokes }) {
+  pokeOyen(toy) {
+    const { sprite: s, pokes } = toy;
     const i = (pokes - 1) % UI.oyenSays.length;
     play(i === 1 ? 'purr' : 'meow');
-    this.laneFloat('oyen', s.x, s.y - s.displayHeight - 8, UI.oyenSays[i], { size: 15, color: '#ffd9a0', stroke: '#5a2e0e' });
+    this.toyWord(toy, UI.oyenSays[i], { size: 15, color: '#ffd9a0' });
     if (i === 3) s.setFlipX(!s.flipX); // turns away
     const w = s.scaleX;
     this.tweens.add({ targets: s, scaleX: w * 1.18, duration: 100, yoyo: true, onComplete: () => (s.scaleX = w) });
@@ -2297,17 +2309,31 @@ export default class StallScene extends Phaser.Scene {
   }
 
   // The Queue Bell: ding! and everybody looks up.
-  ringBell({ sprite: s }) {
+  ringBell(toy) {
+    const s = toy.sprite;
     play('ding');
     this.tweens.add({ targets: s, angle: { from: -14, to: 14 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => s.setAngle(0) });
-    this.laneFloat('bell', s.x, s.y - 34, 'DING!', { size: 17, color: '#ffd23a', stroke: '#5a2e0e' });
+    this.toyWord(toy, 'DING!', { size: 17, color: '#ffd23a' });
     const here = this.allCustomers().filter((c) => c.state === 'waiting');
     this.wobble(here);
-    for (const c of here) {
-      const m = addText(this, this.centerX(c), this.headTop(c) + 4, '!', { size: 22, bold: true, color: '#f2c14e', origin: [0.5, 1] }).setDepth(45);
-      m.setStroke('#3a2414', 5);
-      this.tweens.add({ targets: m, alpha: 0, y: m.y - 8, delay: 500, duration: 250, onComplete: () => m.destroy() });
-    }
+    here.forEach((c) => this.headMark(c, '!'));
+  }
+
+  // "!" or "?!" over someone's head for a moment.
+  headMark(c, str) {
+    const m = addText(this, this.centerX(c), this.headTop(c) + 4, str, { size: 22, bold: true, color: '#f2c14e', origin: [0.5, 1] }).setDepth(45);
+    m.setStroke('#3a2414', 5);
+    this.tweens.add({ targets: m, alpha: 0, y: m.y - 8, delay: 600, duration: 250, onComplete: () => m.destroy() });
+  }
+
+  // What a toy says: the newest word takes the last one's place, so quick taps never queue up.
+  toyWord(toy, str, o) {
+    toy.word?.destroy();
+    const { x, y, displayHeight } = toy.sprite;
+    const t = (toy.word = addText(this, x, y - displayHeight - 10, str, { bold: true, origin: 0.5, ...o }).setDepth(60));
+    t.setStroke('#5a2e0e', 4).setX(Phaser.Math.Clamp(x, t.width / 2 + 6, GAME_W - t.width / 2 - 6)).setScale(0.6);
+    this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Back.out' });
+    this.tweens.add({ targets: t, alpha: 0, y: t.y - 24, delay: 700, duration: 400, onComplete: () => t.destroy() });
   }
 
   // How a cup went (and other short news) shows in your own thought bubble for a moment, not on the counter
@@ -2782,13 +2808,14 @@ export default class StallScene extends Phaser.Scene {
   }
 
   // The morning after the night shop: last night's buys, shown off, then the tools they change pulse.
-  revealBought() {
+  revealBought(then = () => {}) {
     const items = (this.run.bought ?? []).map(itemById).filter(Boolean);
-    if (!items.length || this.ended) return;
+    if (!items.length || this.ended) return then();
     const rows = items.map((i) => ({ icon: i.icon, name: i.name, text: i.text }));
     this.pauseFor((resume) => showBoughtCard(this, { title: UI.newAtStall, rows, button: UI.newAtStallGo, onClose: () => {
       resume();
       this.glowTools(items.flatMap((i) => BOUGHT_TOOLS[i.id] ?? (MACHINE_TOOLS[i.id] ? [MACHINE_TOOLS[i.id].id] : [])));
+      then();
     } }));
   }
 
@@ -2852,7 +2879,7 @@ export default class StallScene extends Phaser.Scene {
   // NEW ORDER card: the tray may be busy, nothing is being made for them yet).
   showPendingLesson() {
     const c = this.allCustomers().find((x) => x.held === 'lesson' && x.state === 'waiting');
-    if (!c || this.paused || !this.calm()) return;
+    if (!c || this.paused || !this.calm() || this.time.now - this.servedAt < AFTER_SERVE_MS) return;
     const making = this.slots.some((sl) => sl.cup && !isEmpty(sl.cup)) && this.time.now - (c.heldAt ?? 0) < LESSON_HOLD_MAX_MS;
     if (this.calmMs < (making ? LESSON_BUSY_CALM_MS : LESSON_CALM_MS)) return;
     this.calmMs = 0;

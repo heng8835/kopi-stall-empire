@@ -34,7 +34,7 @@ export const LINES = {
       'Boss! {n} {order}! 快快快!',
       'Boss, {n} {order} can? We share share.',
     ],
-    perfect: ['Wah, the Milo mountain! 好爽!', 'Shiok! Boss best!'],
+    perfect: ['Wah, the mountain! 好爽!', 'Shiok! Boss best!'],
     close: ['Ehh... where the dinosaur? Never mind lah.', '可以啦 can drink.'],
     oops: ['Boss, this one not Milo leh... paiseh we drink anyway.'],
     timeout: ['Bell ring already! Run run run!'],
@@ -203,6 +203,8 @@ export const UI = {
   closedLine: 'Never mind, tomorrow I come again!',
   // a horrible cup (cup.js isYucky): anyone's face, then the rare one who likes it
   yuck: ['PUI! Boss, what is THIS?!', 'Eee… longkang water ah?!', 'Bleargh! My tongue run away already.', 'My eye got tears… I not crying ah.'],
+  hugeHeap: ['WAHHH! So HUGE! Everybody come see!', 'Walao, the mountain taller than me!'],
+  yuckLoved: 'They LIKE it?! (still no charge)',
   yuckLove: 'PUI! …eh. Wait. Actually quite nice leh?!',
   oyenSays: ['Meow!', 'Prrrr…', 'Mrow? Got fish?', 'Hmph.', 'Swipe! Tax.'],
   demoGrab: 'Want to try? Tap again to make it yourself!',

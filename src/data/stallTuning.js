@@ -59,6 +59,7 @@ export const TUNING = {
   tarikMasterTip: 10, // cents for a teh tarik pulled three times in the green
   iceVolume: 0.25, // ice raises the level: peng = pour to the ¾ line, then ice
   // The Sifu pour (round 6: every pour solved in about 10 cups): optional, a perfect cup landed in the middle of its zones.
+  hugeHeapTip: 20, // cents: a HUGE powder mountain on a Dinosaur (cup.heap 3+)
   sifu: { fromDay: 3, tip: 20, fill: 0.05, dose: 0.1 }, // tip in cents; fill / dose = how far from the middle still counts
 };
 

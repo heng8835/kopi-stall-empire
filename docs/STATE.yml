@@ -1,7 +1,7 @@
 # docs/STATE.yml — read FIRST (Tier 1). One line per field. Handoff, not history.
-updated: 2026-12-24
+updated: 2026-12-25
 phase: development
-next: "docs/ROADMAP.md stage 1: full-month bot run done (docs/playtest/2026-12-24-full-month.md). Now: tester form; the owner plays Days 1-5, finds 5 testers, makes art image 1, then group A 1-15 (docs/art/CHATGPT_PROMPTS.md; gaps in docs/art/gap-sheet.html). Open: nothing to buy after about Day 21-25."
+next: "docs/ROADMAP.md stage 1: full-month bot run done (docs/playtest/2026-12-24-full-month.md). Now: tester form; the owner plays Days 1-5, finds 5 testers, makes art image 1, then group A 1-15 (docs/art/CHATGPT_PROMPTS.md; gaps in docs/art/gap-sheet.html). Open: cut the prologue to about 5 taps? (docs/playtest/2026-12-25-kid.md); nothing to buy after about Day 21-25."
 tier_hint: 1
 blockers: []
 touched: [src/data/stallTuning.js, src/data/shop.js, src/data/customers.js, src/data/events.js, src/systems/economy.js, src/systems/cup.js, src/systems/friends.js, src/systems/shop.js, src/systems/run.js, src/systems/pourBar.js, src/scenes/StallScene.js, src/scenes/ShopScene.js, src/scenes/RegularsScene.js, tests/monthCurve.test.js, tests/sifu.test.js]
