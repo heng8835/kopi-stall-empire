@@ -257,6 +257,7 @@ export default class DramaScene extends Phaser.Scene {
       this.layer.push(s, ...this.ledge());
     }
 
+    if (beat.fx === 'cupFall') this.cupFall();
     const note = beat.who === 'note';
     const x = 12;
     const w = GAME_W - 24;
@@ -285,6 +286,22 @@ export default class DramaScene extends Phaser.Scene {
     const card = this.layer.slice(start).filter((o) => o.type !== 'Sprite' && o.type !== 'Image');
     this.easeIn(card, fresh ? { rise: 24, duration: 280 } : { rise: 0, duration: SWAP_MS });
     play('tap');
+  }
+
+  // Oyen's daily tax: a cup on the counter rocks, tips and drops off the front.
+  cupFall() {
+    const cup = this.add.image(292, LEDGE.top + 14, 'cupGlass').setOrigin(0.5, 1);
+    cup.setScale(54 / cup.height);
+    this.layer.push(cup);
+    this.tweens.chain({ targets: cup, tweens: [
+      { angle: 9, duration: 130, delay: 450, yoyo: true, repeat: 1 },
+      { angle: 200, y: BOX_Y + 110, x: 326, duration: 520, ease: 'Quad.in', onComplete: () => {
+        cup.setVisible(false); // gone under the counter
+        play('clink');
+        play('bin');
+        this.cameras.main.shake(120, 0.005);
+      } },
+    ] });
   }
 
   // Something on the counter for this beat (drawn in code until its art arrives): Uncle Tan's

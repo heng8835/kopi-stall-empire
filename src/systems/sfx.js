@@ -140,6 +140,23 @@ const SOUNDS = {
     tone(t, 1500, 0.08, { type: 'triangle', gain: 0.08 });
     tone(t + 0.06, 1900, 0.1, { type: 'triangle', gain: 0.06 });
   },
+  // the stall's toys: Oyen and the Queue Bell answer a tap
+  meow: (t) => {
+    tone(t, 520, 0.14, { type: 'sawtooth', gain: 0.035, slideTo: 880 });
+    tone(t + 0.13, 880, 0.26, { type: 'sawtooth', gain: 0.035, slideTo: 430 });
+  },
+  purr: (t) => {
+    for (let i = 0; i < 9; i++) noise(t + i * 0.06, 0.05, { freq: 160, q: 1.5, gain: 0.12 });
+  },
+  ding: (t) => {
+    tone(t, 2093, 0.9, { gain: 0.1 });
+    tone(t, 4186, 0.4, { gain: 0.03 });
+  },
+  // a horrible drink: pffft
+  yuck: (t) => {
+    noise(t, 0.3, { freq: 700, q: 0.7, gain: 0.13 });
+    tone(t, 260, 0.35, { type: 'square', slideTo: 90, gain: 0.05 });
+  },
   stir: (t) => noise(t, 0.12, { freq: 2400, q: 2, gain: 0.04 }),
   cupDown: (t) => tone(t, 700, 0.07, { type: 'triangle', gain: 0.08 }),
   bin: (t) => tone(t, 220, 0.25, { type: 'square', slideTo: 110, gain: 0.05 }),

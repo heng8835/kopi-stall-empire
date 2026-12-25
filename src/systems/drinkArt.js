@@ -6,11 +6,13 @@
 // an ice-cream scoop on the Godzilla's mountain and the tapau bag.
 // Units below are glass-sprite pixels (cupGlass.png is 150 x 186).
 import { ZONES } from '../data/stallTuning.js';
-import { milkAmount, needsStir, isLayered } from './cup.js';
+import { milkAmount, needsStir, isLayered, isMystery } from './cup.js';
 
 const M = 26; // side margin (spill, steam drift)
 const TOP = 170; // room above the glass for the stream, steam and the Milo mountain
 const MOUNTAIN_H = 78; // the Milo / Horlicks Dinosaur powder heap at its full height (playtest: 64 read small)
+const HEAP = [0, 1, 1.4, 1.85, 2]; // how high the mountain stands after 1, 2, 3, 4 shakes (cup.heap)
+const heapOf = (cup) => HEAP[cup.heap ?? 1];
 const BOT = 10;
 export const ART_W = 150 + M * 2;
 export const ART_H = TOP + 186 + BOT;
@@ -51,6 +53,7 @@ const shade = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 export function drinkColor(cup) {
+  if (isMystery(cup)) return [92, 98, 48]; // drain green
   const base = NO_MILK[cup.base] ?? NO_MILK.kopi;
   const m = milkAmount(cup);
   if (m < 0.02) return base;
@@ -160,8 +163,8 @@ export class DrinkArt {
         }
       } else a.y = surf - 12 + Math.sin(this.t / 260) * 1.6 * Math.min(1, this.wob + 0.3);
     }
-    if (cup.powder) this.powder = Math.min(1, this.powder + dt / 500);
-    if (cup.powder && this.powder < 1 && Math.random() < 0.8) this.spawn('dust');
+    if (cup.powder) this.powder = Math.min(heapOf(cup), this.powder + dt / 500);
+    if (cup.powder && this.powder < heapOf(cup) && Math.random() < 0.8) this.spawn('dust');
     this.cold = cup.ice ? Math.min(1, this.cold + dt / 1800) : 0;
 
     // soft steam from hot drinks: round puffs that rise, grow and fade
@@ -511,7 +514,7 @@ export class DrinkArt {
     if (this.powder > 0) {
       const o = oval(IN.top);
       const k = this.powder;
-      const w = o.rx * 1.32 * (0.6 + 0.4 * k);
+      const w = o.rx * 1.32 * (k < 1 ? 0.6 + 0.4 * k : 1 + 0.13 * (k - 1));
       const base = o.cy + 4;
       const h = MOUNTAIN_H * k;
       const malt = cup.base === 'horlicks';

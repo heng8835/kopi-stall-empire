@@ -33,6 +33,7 @@ export const GLOSSARY = {
   power: { term: 'Power', en: 'Excellent! Top-notch! (Singlish praise)', zh: '厉害！一流！' },
   'same same': { term: 'Same same', en: 'The same as usual / as before.', zh: '一样一样。' },
   wah: { term: 'Wah', en: 'Wow! Surprise or amazement.', zh: '哇！' },
+  longkang: { term: 'Longkang', en: 'A roadside drain. From Malay.', zh: '水沟（马来语）。' },
   makan: { term: 'Makan', en: 'Eat / food. From Malay.', zh: '吃（马来语）。' },
   paiseh: { term: 'Paiseh', en: 'Embarrassed, sorry. From Hokkien 歹势.', zh: '不好意思（福建话）。' },
   alamak: { term: 'Alamak', en: 'Oh no! Oh my! Malay exclamation.', zh: '糟糕！' },

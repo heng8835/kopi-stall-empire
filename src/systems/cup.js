@@ -43,7 +43,10 @@ export function addIce(cup) {
   cup.ice = true;
   return cup;
 }
-export const addPowder = (cup) => ((cup.powder = true), cup);
+// Powder on top: every shake makes the mountain bigger (heap 1 normal, 2 big, 3 huge, 4 avalanche). Only for
+// show: any mountain is right for a Dinosaur (kid playtest 2026-12-25: "the mountain must be BIG!" did nothing).
+export const MAX_HEAP = 4;
+export const addPowder = (cup) => ((cup.powder = true), (cup.heap = Math.min(MAX_HEAP, (cup.heap ?? 0) + 1)), cup);
 // Ginger, calamansi, butter, ice cream or the takeaway bag (what = a key of EXTRAS).
 export const addExtra = (cup, what) => ((cup[what] = true), cup);
 
@@ -76,6 +79,11 @@ export const needsStir = (cup) => hasMix(cup) && cup.stir < 1;
 export function milkAmount(cup) {
   return cup.condensed + cup.evap;
 }
+
+// Milo or Horlicks poured together with another pot: nobody ordered that, whatever its base says.
+export const isMystery = (cup) => cup.base === 'cham' && (cup.poured ?? []).some((p) => MALT.includes(p));
+// Bad enough to pull a face at: a mystery mix, or far too sweet.
+export const isYucky = (cup) => isMystery(cup) || sugarBucket(sweetness(cup)) === 8;
 
 // How sweet the cup is: the sugar can, gula melaka and condensed milk (which is sweet itself).
 export function sweetness(cup) {
@@ -140,6 +148,7 @@ export function gradeCup(cup, spec) {
   const close = [];
 
   if (!cup.base) oops.push('nothing in the cup');
+  else if (isMystery(cup)) oops.push('a mystery mix');
   else if (cup.base !== spec.base) oops.push(cup.base === 'cham' ? 'kopi and teh mixed' : `${cup.base} instead of ${spec.base}`);
 
   const fill = cup.fill;
@@ -212,6 +221,7 @@ export function formatCup(cup) {
     const so = [cup.sugar > ZONES.trace && 'sugar', cup.condensed > ZONES.trace && 'condensed', cup.evap > ZONES.trace && 'evap', (cup.gula ?? 0) > ZONES.trace && 'gula melaka'].filter(Boolean);
     return so.length ? `${so.join(' + ')} so far` : 'empty cup';
   }
+  if (isMystery(cup)) return 'Longkang Special';
   const s = sugarBucket(sweetness(cup));
   const sugar = s <= 1 ? 'none' : s <= 3 ? 'less' : s <= 5 ? 'normal' : 'more';
   const mt = milkType(cup);

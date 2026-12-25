@@ -68,11 +68,19 @@ export function perks(owned = [], off = []) {
 // The next thing to save up for (the day-end card and the night shop show it): the cheapest machine
 // (a new drink) the player is famous enough for, else the cheapest anything. { item, short } with
 // short = cents still to go (0 = can buy tonight), or { tier, unlocks } when everything in reach is owned.
+const WISH_SHORT = 300; // cents
 export function nextGoal(run) {
   const open = SHOP.filter((i) => !i.gift && !i.soon && !(i.fromDay && (run.day ?? 1) < i.fromDay) && !run.owned?.includes(i.id));
   const reach = open.filter((i) => run.fame >= i.tier);
   const cheapest = (list) => list.reduce((a, b) => (b.price < a.price ? b : a));
   const machines = reach.filter((i) => i.aisle === 'machine');
+  // the fun things on the counter (item.wish), bought tonight or a few dollars away: say those first
+  // (kid playtest 2026-12-25: 55 cents short of the cat bed, and the card said "Tissue Packets")
+  const wishes = reach.filter((i) => i.wish && i.price - run.money <= WISH_SHORT);
+  if (wishes.length) {
+    const item = wishes.reduce((a, b) => (b.price > a.price ? b : a));
+    return { item, short: Math.max(0, item.price - run.money) };
+  }
   if (reach.length) {
     const item = cheapest(machines.length ? machines : reach);
     // something you can buy tonight beats a machine you can't afford yet (round 5: night 1 looked empty)
@@ -88,6 +96,8 @@ export function nextGoal(run) {
 
 // The aisle the night shop opens on: the one with the cheapest thing you can buy tonight (else machines).
 export function openingAisle(run) {
+  const goal = nextGoal(run)?.item;
+  if (goal?.wish) return goal.aisle; // the hint points at it: show it
   const now = SHOP.filter((i) => shopState(i, run) === 'buy').sort((a, b) => a.price - b.price);
   return now[0]?.aisle ?? 'machine';
 }
@@ -97,5 +107,5 @@ export function goalText(goal) {
   if (!goal) return null;
   if (goal.tier) return `Fame 名气 ${goal.tier} unlocks ${goal.unlocks} more in the shop`;
   const { item, short } = goal;
-  return short ? `Next: ${item.name} ${formatMoney(item.price)}, ${formatMoney(short)} to go` : `You can buy the ${item.name} tonight!`;
+  return short ? `Next: ${item.name} ${formatMoney(item.price)}, ${formatMoney(short)} to go` : `You can buy ${item.name.includes("'s ") ? '' : 'the '}${item.name} tonight!`;
 }

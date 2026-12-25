@@ -201,6 +201,13 @@ export const UI = {
   closing: 'Closing time! 收档啦~',
   lastOrders: '7pm! Last orders: serving everyone already here.',
   closedLine: 'Never mind, tomorrow I come again!',
+  // a horrible cup (cup.js isYucky): anyone's face, then the rare one who likes it
+  yuck: ['PUI! Boss, what is THIS?!', 'Eee… longkang water ah?!', 'Bleargh! My tongue run away already.', 'My eye got tears… I not crying ah.'],
+  yuckLove: 'PUI! …eh. Wait. Actually quite nice leh?!',
+  oyenSays: ['Meow!', 'Prrrr…', 'Mrow? Got fish?', 'Hmph.', 'Swipe! Tax.'],
+  demoGrab: 'Want to try? Tap again to make it yourself!',
+  firstSipGood: 'Not bad leh, for first day.',
+  firstSipBad: 'Aiyo… very special taste. First day, never mind.',
   dayDone: 'Day {day} done!',
   dayDoneZh: '今天辛苦了!',
   closeStall: 'Save & back to title',

@@ -40,12 +40,12 @@ export const SHOP = [
   { id: 'cupRack', aisle: 'tool', name: 'Cup Rack Pro', zh: '自动杯架', price: 1800, tier: 40, icon: '🗄️', text: 'After you serve, a fresh cup drops onto that plate.', effect: { autoCup: true } },
   { id: 'towel', aisle: 'tool', name: "Uncle Tan's Towel", zh: '陈伯毛巾', price: 0, tier: 0, icon: '🧣', text: 'A gift on Day 21. The first spill each day is forgiven.', effect: { towel: true }, gift: true },
   // comfort
+  { id: 'catBed', aisle: 'comfort', name: "Oyen's Cat Bed", zh: '猫床', price: 1500, tier: 0, icon: '🐈', wish: true, text: 'Oyen naps on your counter. You can pat him! +0.5 fame a day.', effect: { famePerDay: 0.5 } },
+  { id: 'bell', aisle: 'comfort', name: 'Queue Bell', zh: '铃铛', price: 1000, tier: 0, icon: '🔔', wish: true, text: 'Tap it: ding! One more spot in the queue.', effect: { queueBonus: 1 } },
   { id: 'fan', aisle: 'comfort', name: 'Standing Fan', zh: '风扇', price: 3000, tier: 0, icon: '🌀', text: 'Customers wait 15% longer.', effect: { patienceMult: 1.15 } },
   { id: 'radio', aisle: 'comfort', name: 'Radio', zh: '收音机', price: 2500, tier: 0, icon: '📻', text: 'Old songs all day. +0.25 fame a day.', effect: { famePerDay: 0.25 } },
   { id: 'cupWarmer', aisle: 'comfort', name: 'Cup Warmer', zh: '暖杯器', price: 2500, tier: 40, icon: '♨️', text: 'Hot drinks earn +20¢.', effect: { hotTip: 20 } },
   { id: 'tipJar', aisle: 'comfort', name: 'Bigger Tip Jar', zh: '小费罐', price: 2000, tier: 0, icon: '🫙', text: 'Tips +50%.', effect: { tipMult: 1.5 } },
-  { id: 'bell', aisle: 'comfort', name: 'Queue Bell', zh: '铃铛', price: 1000, tier: 0, icon: '🔔', text: 'One more spot in the queue.', effect: { queueBonus: 1 } },
-  { id: 'catBed', aisle: 'comfort', name: "Oyen's Cat Bed", zh: '猫床', price: 1500, tier: 0, icon: '🐈', text: 'A happy Oyen is good for business. +0.5 fame a day.', effect: { famePerDay: 0.5 } },
   { id: 'tissues', aisle: 'comfort', name: 'Tissue Packets', zh: '纸巾包', price: 800, tier: 0, icon: '🧻', text: 'Free chope packets for regulars. +0.15 fame a day.', effect: { famePerDay: 0.15 } },
   { id: 'secondTable', aisle: 'comfort', name: 'Second Table', zh: '第二张桌子', price: 6000, tier: 90, fromDay: 14, icon: '🪑', text: 'A second sit-down guest: the uncles and aunties who like to sit.', effect: { tables: 2 } },
   // decor

@@ -61,7 +61,7 @@ export const EVENTS = [
     // Day 1: she shows you her teh, you make her a second one (the tutorial), then this plays (Tutorial step { story: 'start' })
     beats: [
       N('Your own first teh at this stall. Aunty Lim sips it slowly.'),
-      { who: 'auntyLim', text: 'Not bad leh, for first day. You are the {owner} Uncle Tan pass his stall to? Don\'t kan cheong.' },
+      { who: 'auntyLim', text: '{firstSip} You are the {owner} Uncle Tan pass his stall to? Don\'t kan cheong.' },
       { who: 'auntyLim', text: 'I\'m Aunty Lim. Every morning I come for teh. Uncle Tan\'s teh: 9 out of 10.' },
       { who: 'auntyLim', text: 'Yours ah… 我们看看. Tonight I tell you.' },
       N('On the counter: Uncle Tan\'s old biscuit tin, with a note taped on it.', { show: 'tin' }),
@@ -143,7 +143,7 @@ export const EVENTS = [
         { label: '"Oyen, come home!"', flags: ['oyenHome'], beats: [{ who: 'makcik', text: '(laughs) Cat choose his own home one. Neighbour mah, still friends.' }] },
       ],
     },
-    after: [{ who: 'oyen', text: 'Meow. (knocks a cup off your counter: the daily tax)' }],
+    after: [{ who: 'oyen', text: 'Meow. (knocks a cup off your counter: the daily tax)', fx: 'cupFall' }],
   },
   {
     id: 'ep5-tissue', day: 7, when: 'start', ep: 5,

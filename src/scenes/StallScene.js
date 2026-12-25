@@ -12,7 +12,7 @@ import { needleAt, zoneAt, doseFor } from '../systems/dial.js';
 import { makeButton, layoutLine, showGlossary } from '../systems/ui.js';
 import { play } from '../systems/sfx.js';
 import { parseOrder, plainOrder } from '../systems/order.js';
-import { newCup, pour, addIce, addPowder, addExtra, stirStep, tarikStep, gradeCup, formatCup, isEmpty, isSifu } from '../systems/cup.js';
+import { newCup, pour, addIce, addPowder, addExtra, stirStep, tarikStep, gradeCup, formatCup, isEmpty, isSifu, isYucky, MAX_HEAP } from '../systems/cup.js';
 import { DRINKS } from '../data/drinks.js';
 import { DrinkArt, ART_ORIGIN } from '../systems/drinkArt.js';
 import { PourBar, dialZonesFor, measureOf, inTarget } from '../systems/pourBar.js';
@@ -95,9 +95,16 @@ const DEMO = { read: 1400, reach: 650, carry: 950, between: 550 };
 const PERIOD_ICONS = ['iconMorning', 'iconLunch', 'iconTeatime', 'iconClosing'];
 const PERIODS = [['Morning', 0, 240, 0xffe9a8], ['Lunch', 240, 420, 0xffb870], ['Teatime', 420, 600, 0xbfe0c4], ['Closing', 600, 720, 0x9fb3d9]];
 const POUR_DWELL_MS = 140; // a pot only starts pouring once it has stopped over a cup this long...
+const SHAKE_FIRST_MS = 500; // powder held still over a drink starts to shake after this long...
+const SHAKE_MS = 420; // ...and the mountain grows once every this long (cup.js addPowder)
+const HEAP_POP = { 2: ['BIG!', 22], 3: ['HUGE!!', 28], 4: ['AVALANCHE!!!', 24] };
+const TOY_REST_MS = 650; // a tapped toy (Oyen, the bell) finishes before it answers again
+const YUCK_LOVE_CHANCE = 0.2; // now and then somebody likes a horrible drink
 const POUR_STILL_PX = 12; // ...within this far (sweeping past a cup pours nothing)
 const SUMMARY_GRACE_MS = 1200; // the day-end card's buttons wake up after this
 const LESSON_CALM_MS = 400; // a held teacher's card needs hands free only this long (round 6: 1.8 s of no touch kept them waiting through a rush)
+const LESSON_BUSY_CALM_MS = 3000; // ...but with a drink half made, only once you've really stopped (kid playtest 2026-12-25)...
+const LESSON_HOLD_MAX_MS = 20000; // ...or the teacher has held on this long
 const GUEST_CALM_MS = 700; // ...and a held story guest's episode this long, whatever is on the tray
 const CALM_MS = 1800; // pop-ups (cards, demos, stories) wait for hands free (no touch) this long (whenCalm)
 const TIER_RANK = { oops: 0, close: 1, perfect: 2 }; // which customer a dropped cup suits best (serveTarget)
@@ -189,6 +196,8 @@ export default class StallScene extends Phaser.Scene {
     this.overtimeMs = 0;
     this.focusSlot = null;
     this.towelUsed = false;
+    this.toys = []; // props that answer a tap: { sprite, poke } (drawStallProps)
+    this.shaking = null; // the powder, while it's in your hand (shakePowder)
     this.leaving = false;
     this.rating = undefined;
     this.guestEpisode = null;
@@ -234,9 +243,15 @@ export default class StallScene extends Phaser.Scene {
         const to = this.serveTarget(picked, p.worldX, p.worldY);
         if (to) return this.serveCup(picked, to);
       }
+      // Oyen and the bell stand in front of the customers: a tap on them is theirs (kid playtest 2026-12-25)
+      const toy = !over.length && !this.paused && !this.ended && p.getDistance() < 8 && this.toyAt(p.worldX, p.worldY);
+      if (toy) return this.pokeToy(toy);
       // a tap (not a drag) on a waiting customer, not on a word or a button: their cup (pickCupFor)
       const c = !over.length && !this.paused && !this.ended && p.getDistance() < 8 && p.worldY < SERVE_AREA_Y && this.customerAt(p.worldX, p.worldY, (x) => this.cupsOwed(x) > 0);
-      if (c) this.pickCupFor(c);
+      if (c) {
+        this.wobble([c]);
+        this.pickCupFor(c);
+      }
     });
     this.midQueued = false;
     this.tutorialStarting = false;
@@ -651,6 +666,7 @@ export default class StallScene extends Phaser.Scene {
   redrawSlot(slot) {
     slot.label.setText(slot.cup ? formatCup(slot.cup) : '').setScale(1);
     if (slot.label.height > 20) slot.label.setScale(20 / slot.label.height < 0.8 ? 0.8 : 20 / slot.label.height); // two lines stay clear of the coach
+    slot.forText.setY(slot.cup?.powder ? -26 : -CUP_H + 2); // a powder mountain shows: the name moves down onto the glass
     slot.forText.setText(slot.cup && slot.ticket ? `for ${slot.ticket.who}` : slot.cup && !slot.cup.base && this.perks.autoCup ? 'next customer' : '');
   }
 
@@ -721,7 +737,7 @@ export default class StallScene extends Phaser.Scene {
   // The owner murmurs: the next step for the cup last worked on, else what the latest
   // customer wants and how to make it.
   updateCoach(delta) {
-    if (this.demo) return this.setCoach(this.demo.say);
+    if (this.demo) return this.setCoach(this.demo.note?.until > this.time.now ? this.demo.note.text : this.demo.say);
     if (this.coachNote && this.time.now < this.coachNote.until) return this.setCoach(this.coachNote.text, false, this.coachNote.color);
     this.coachIn -= delta;
     if (this.coachIn > 0) return;
@@ -952,6 +968,9 @@ export default class StallScene extends Phaser.Scene {
     tool.lastX = null;
     tool.lastPullDir = 0;
     tool.lastY = null;
+    tool.hoverSlot = tool.shaken = tool.shakeAt = null;
+    tool.shakeMs = 0;
+    if (tool.tool.apply === 'powder') this.shaking = tool;
   }
 
   onToolDrag(tool, p) {
@@ -1079,7 +1098,8 @@ export default class StallScene extends Phaser.Scene {
     const atHome = Math.hypot(p.worldX - tool.home.x, p.worldY - LIFT - tool.home.y) < 6;
     const tapped = t.feet === COUNTER && ((p.getDistance && p.getDistance() < 8) || atHome);
     const slot = tapped ? null : this.slotAt(p.worldX, p.worldY - LIFT + t.h / 2);
-    if (t.kind === 'drop' && slot?.cup) this.dropOnCup(slot, t.apply);
+    if (t.kind === 'drop' && slot?.cup && tool.shaken !== slot) this.dropOnCup(slot, t.apply); // (held powder has shaken already)
+    this.shaking = null;
     if (t.kind === 'pour' && this.dosed(t) && slot?.cup) this.openDial(slot, t.ingredient);
     if (t.kind === 'stir' && slot?.cup?.base) this.autoStir(slot); // drop the spoon on a cup: it stirs itself
     else if (t.kind === 'stir' && slot?.cup) this.think('Pour the kopi or teh first, then stir', 2500);
@@ -1131,10 +1151,50 @@ export default class StallScene extends Phaser.Scene {
   dropOnCup(slot, what) {
     this.focusSlot = slot;
     if (what === 'ice') addIce(slot.cup);
-    else if (what === 'powder') addPowder(slot.cup);
+    else if (what === 'powder') this.growHeap(slot);
     else addExtra(slot.cup, what); // halia, limau, butter, ice cream (scoop), the tapau bag
     play({ ice: 'ice', powder: 'ice', scoop: 'ice', tapau: 'tap' }[what] ?? 'sugar');
     this.recheckCup(slot);
+  }
+
+  // One more shake of powder: BIG, HUGE, then an avalanche over the counter (just for fun: no penalty).
+  growHeap(slot) {
+    const before = slot.cup.heap ?? 0;
+    addPowder(slot.cup);
+    const heap = slot.cup.heap;
+    if (this.demo || heap === before || !HEAP_POP[heap]) return;
+    const [str, size] = HEAP_POP[heap];
+    slot.heapPop?.destroy(); // BIG! makes way for HUGE!!
+    slot.heapPop = this.cupPop(slot, str, '#ffe7a8', '#4a2c1a', null, size);
+    if (heap < MAX_HEAP) return;
+    play('cheer');
+    this.cameras.main.shake(140, 0.005);
+    const color = slot.cup.base === 'horlicks' ? 0xe3cd9f : 0x6a4128;
+    for (let i = 0; i < 22; i++) {
+      const s = 3 + (i % 3);
+      const d = this.add.rectangle(slot.x + Phaser.Math.Between(-10, 10), CUP_BOTTOM - CUP_H - 34, s, s, color).setStrokeStyle(1, 0x24150c, 0.6).setDepth(17);
+      this.tweens.add({ targets: d, x: slot.x + Phaser.Math.Between(-62, 62), y: CUP_BOTTOM + Phaser.Math.Between(-8, 16), angle: 180, duration: 380 + i * 18, ease: 'Quad.in' });
+      this.tweens.add({ targets: d, alpha: 0, delay: 1500, duration: 500, onComplete: () => d.destroy() });
+    }
+  }
+
+  // Powder held over a drink keeps shaking out, so the mountain grows for as long as you dare. It must be
+  // held still to start, so carrying it across another cup drops nothing.
+  shakePowder(delta) {
+    const t = this.shaking;
+    const slot = t.hoverSlot;
+    if (this.demo || !slot?.cup?.base) return (t.shakeMs = 0);
+    if (t.shaken !== slot && (t.shakeAt?.slot !== slot || Math.hypot(t.x - t.shakeAt.x, t.y - t.shakeAt.y) > POUR_STILL_PX)) {
+      t.shakeAt = { slot, x: t.x, y: t.y };
+      t.shakeMs = 0;
+    }
+    t.shakeMs += delta;
+    if (t.shakeMs < (t.shaken === slot ? SHAKE_MS : SHAKE_FIRST_MS)) return;
+    t.shakeMs = 0;
+    t.shaken = slot;
+    if (slot.cup.heap >= MAX_HEAP) return;
+    this.tweens.add({ targets: t, angle: { from: -14, to: 14 }, duration: 70, yoyo: true, repeat: 1, onComplete: () => t.setAngle(0) });
+    this.dropOnCup(slot, 'powder');
   }
 
   // Sugar Scoop / Milk Pump (night shop) and the gula melaka bottle: drop on a cup, then the timing dial.
@@ -1335,6 +1395,16 @@ export default class StallScene extends Phaser.Scene {
     c.tutorial = true; // their patience waits while we watch
     const depth = 58;
     const block = this.add.rectangle(0, HUD_H, GAME_W, GAME_H - HUD_H, 0x000000, 0.001).setOrigin(0).setDepth(depth).setInteractive();
+    // hands itching to try (kid playtest 2026-12-25): the first tap on a tool says how, the second takes over
+    block.on('pointerup', (p) => {
+      const tool = Object.values(this.tools).find((t) => t.visible && Phaser.Geom.Rectangle.Contains(t.area(), p.worldX, p.worldY));
+      if (!tool || demo.cancelled || p.getDistance() > 12) return;
+      if (demo.asked) return cancel();
+      demo.asked = true;
+      play('tap');
+      demo.note = { text: UI.demoGrab, until: this.time.now + 3500 };
+      if (tool !== demo.tool) this.tweens.add({ targets: tool, angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => tool.setAngle(0) });
+    });
     // Skip buttons sit at the end of the thought-bubble row, clear of the customers' bubbles
     // a skip answers on the tap itself: the sheet and the buttons go at once, the hand stops where it is
     const cancel = () => {
@@ -2010,8 +2080,15 @@ export default class StallScene extends Phaser.Scene {
 
     play('clink');
     if (tier !== 'oops') this.time.delayedCall(140, () => play('coin'));
-    this.time.delayedCall(420, () => play(tier === 'oops' ? 'oops' : tier === 'perfect' ? 'perfect' : 'tap'));
-    const reply = gift ? c.def.giftLine : pickLine(c.def.lines, tier, this.lineVars());
+    this.time.delayedCall(420, () => play(yucky ? 'yuck' : tier === 'oops' ? 'oops' : tier === 'perfect' ? 'perfect' : 'tap'));
+    const yucky = tier === 'oops' && isYucky(cup);
+    const loved = yucky && Math.random() < YUCK_LOVE_CHANCE;
+    const reply = gift ? c.def.giftLine : loved ? UI.yuckLove : yucky ? Phaser.Utils.Array.GetRandom(UI.yuck) : pickLine(c.def.lines, tier, this.lineVars());
+    if (yucky) this.yuckFace(c);
+    else if (tier === 'oops') this.wobble([c], 4);
+    if (cup.powder && c.spec.topping && cup.heap >= 3 && tier !== 'oops') {
+      this.laneFloat(c, this.centerX(c), this.headTop(c) + 64, 'Biggest mountain EVER!', { size: 16, color: '#ffd23a', stroke: '#5a2e0e', sound: 'cheer' });
+    }
     if (tier === 'perfect') this.log.events.at(-1).line = reply;
     this.showBubble(c, reply, 'reaction');
     if (tier === 'perfect') this.happyHop(c);
@@ -2075,6 +2152,7 @@ export default class StallScene extends Phaser.Scene {
     if (sound) play(sound);
     this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.out' });
     this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, delay: 900, duration: 600, onComplete: () => t.destroy() });
+    return t;
   }
 
   // Over the top: a big SPILL!, a splash of drops and a little shake (round 5: the old pop was easy to miss).
@@ -2153,6 +2231,83 @@ export default class StallScene extends Phaser.Scene {
 
   happyHop(c) {
     c.sprites.forEach((s, i) => this.tweens.add({ targets: s, y: s.y - 10, duration: 110, yoyo: true, repeat: 1, delay: 300 + i * 50, ease: 'Quad.out' }));
+  }
+
+  // A little side-to-side wobble (tapped, a wrong drink). Only people standing still: walkers tilt already.
+  wobble(list, angle = 3) {
+    for (const s of list.flatMap((c) => c.sprites)) {
+      if (!s.active || s.wobbling) continue;
+      s.wobbling = true;
+      this.tweens.add({ targets: s, angle: { from: -angle, to: angle }, duration: 80, yoyo: true, repeat: 2, onComplete: () => (s.setAngle(0), (s.wobbling = false)) });
+    }
+  }
+
+  // A horrible drink: they go green, puff up, shake and spit it out. Funny, never angry.
+  yuckFace(c) {
+    this.wobble([c], 6);
+    for (const s of c.sprites) {
+      const w = s.scaleX;
+      s.setTint(0x9fdc7c);
+      this.tweens.add({ targets: s, scaleX: w * 1.16, duration: 260, yoyo: true, hold: 160, ease: 'Back.out', onComplete: () => s.setScale(w, s.scaleY) });
+      this.time.delayedCall(1250, () => s.active && s.clearTint());
+    }
+    this.time.delayedCall(420, () => {
+      if (this.ended) return;
+      for (const s of c.sprites) {
+        const b = s.getBounds();
+        for (let i = 0; i < 7; i++) {
+          const d = this.add.circle(b.centerX, b.top + b.height * 0.42, 2.5 + (i % 3), 0x8fae4a).setStrokeStyle(1, 0x3a4a1a).setDepth(9);
+          const x = b.centerX + (i - 3) * 11;
+          this.tweens.add({ targets: d, x, duration: 480, ease: 'Linear' });
+          this.tweens.add({ targets: d, y: { from: d.y, to: COUNTER_Y + 6 }, duration: 480, ease: 'Back.in', onComplete: () => d.destroy() });
+        }
+      }
+    });
+  }
+
+  // ---------- toys: things on the counter that answer a tap ----------
+
+  toyAt(x, y) {
+    // a bigger target than the art (they're small, fingers aren't)
+    return this.toys.find(({ sprite: s }) => s.active && Math.abs(x - s.x) <= Math.max(22, s.displayWidth / 2 + 6) && y <= s.y + 10 && y >= s.y - Math.max(34, s.displayHeight + 6));
+  }
+
+  pokeToy(toy) {
+    if (toy.restUntil > this.time.now) return;
+    toy.restUntil = this.time.now + TOY_REST_MS;
+    toy.pokes = (toy.pokes ?? 0) + 1;
+    toy.poke(toy);
+  }
+
+  // Oyen: a meow, a purr, his back, a swipe... in turn.
+  pokeOyen({ sprite: s, pokes }) {
+    const i = (pokes - 1) % UI.oyenSays.length;
+    play(i === 1 ? 'purr' : 'meow');
+    this.laneFloat('oyen', s.x, s.y - s.displayHeight - 8, UI.oyenSays[i], { size: 15, color: '#ffd9a0', stroke: '#5a2e0e' });
+    if (i === 3) s.setFlipX(!s.flipX); // turns away
+    const w = s.scaleX;
+    this.tweens.add({ targets: s, scaleX: w * 1.18, duration: 100, yoyo: true, onComplete: () => (s.scaleX = w) });
+    this.tweens.add({ targets: s, angle: i === 4 ? 16 : 5, duration: 100, yoyo: true, repeat: i === 4 ? 2 : 1, onComplete: () => s.setAngle(0) });
+    if (i > 2) return;
+    for (let k = 0; k < 3; k++) {
+      const h = addText(this, s.x + (k - 1) * 14, s.y - s.displayHeight, '♥', { size: 14, bold: true, color: '#ff6f8f', origin: 0.5 }).setDepth(59);
+      h.setStroke('#5a1a2a', 3);
+      this.tweens.add({ targets: h, y: h.y - 30 - k * 6, alpha: 0, delay: k * 90, duration: 800, onComplete: () => h.destroy() });
+    }
+  }
+
+  // The Queue Bell: ding! and everybody looks up.
+  ringBell({ sprite: s }) {
+    play('ding');
+    this.tweens.add({ targets: s, angle: { from: -14, to: 14 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => s.setAngle(0) });
+    this.laneFloat('bell', s.x, s.y - 34, 'DING!', { size: 17, color: '#ffd23a', stroke: '#5a2e0e' });
+    const here = this.allCustomers().filter((c) => c.state === 'waiting');
+    this.wobble(here);
+    for (const c of here) {
+      const m = addText(this, this.centerX(c), this.headTop(c) + 4, '!', { size: 22, bold: true, color: '#f2c14e', origin: [0.5, 1] }).setDepth(45);
+      m.setStroke('#3a2414', 5);
+      this.tweens.add({ targets: m, alpha: 0, y: m.y - 8, delay: 500, duration: 250, onComplete: () => m.destroy() });
+    }
   }
 
   // How a cup went (and other short news) shows in your own thought bubble for a moment, not on the counter
@@ -2240,6 +2395,7 @@ export default class StallScene extends Phaser.Scene {
         this.lastPourSound = time;
       }
     }
+    if (this.shaking) this.shakePowder(delta);
     this.pourBar.update();
     this.updateCoach(delta);
 
@@ -2381,7 +2537,7 @@ export default class StallScene extends Phaser.Scene {
 
   // Pause the stall and play an episode on top (scenes/DramaScene.js).
   playEpisode(ep, then = () => {}) {
-    this.pouring = this.aiming = null;
+    this.pouring = this.aiming = this.shaking = null;
     this.clearFloats();
     // whoever speaks in the episode stands at the counter in it: hide the stall's own people meanwhile (no twins)
     // (everyone at the stall steps out of view: the episode draws its own cast; round 5: EP3 showed the kids)
@@ -2396,7 +2552,7 @@ export default class StallScene extends Phaser.Scene {
       ep,
       flags: this.flags,
       fame: this.econ.fame,
-      vars: this.lineVars({ rating: this.rating ?? this.todayRating(), ratingNote: ratingNote(this.rating ?? this.todayRating()), boast: (this.rating ?? this.todayRating()) >= 10 ? 'Tomorrow also 10/10!' : 'Tomorrow sure 10/10!' }),
+      vars: this.lineVars({ firstSip: this.firstSip(), rating: this.rating ?? this.todayRating(), ratingNote: ratingNote(this.rating ?? this.todayRating()), boast: (this.rating ?? this.todayRating()) >= 10 ? 'Tomorrow also 10/10!' : 'Tomorrow sure 10/10!' }),
       owner: { name: this.owner.name, sprite: this.owner.sprite },
       onChoice: (opt) => this.applyStoryChoice(opt),
       onEnding: (e) => (this.ending = e.id),
@@ -2426,6 +2582,12 @@ export default class StallScene extends Phaser.Scene {
       },
     });
     this.scene.pause();
+  }
+
+  // Episode 1's first line fits the cup Aunty Lim just drank (it praised a spilled, far too sweet one).
+  firstSip() {
+    const last = this.log.events.filter((e) => e.type === 'serve' && e.who === 'auntyLim').at(-1);
+    return last?.tier === 'oops' ? UI.firstSipBad : UI.firstSipGood;
   }
 
   applyStoryChoice(opt) {
@@ -2646,7 +2808,7 @@ export default class StallScene extends Phaser.Scene {
     if (this.paused) return;
     this.paused = true;
     this.clearFloats();
-    this.pouring = this.aiming = null;
+    this.pouring = this.aiming = this.shaking = null;
     this.tweens.pauseAll();
     this.time.paused = true;
     open(() => {
@@ -2682,6 +2844,7 @@ export default class StallScene extends Phaser.Scene {
   // The teacher is at the counter: "one moment", no order (and no waiting) until their card shows.
   holdForLesson(c) {
     c.held = 'lesson';
+    c.heldAt = this.time.now;
     this.showBubble(c, UI.lessonHold, 'say');
   }
 
@@ -2689,7 +2852,9 @@ export default class StallScene extends Phaser.Scene {
   // NEW ORDER card: the tray may be busy, nothing is being made for them yet).
   showPendingLesson() {
     const c = this.allCustomers().find((x) => x.held === 'lesson' && x.state === 'waiting');
-    if (!c || this.paused || !this.calm() || this.calmMs < LESSON_CALM_MS) return;
+    if (!c || this.paused || !this.calm()) return;
+    const making = this.slots.some((sl) => sl.cup && !isEmpty(sl.cup)) && this.time.now - (c.heldAt ?? 0) < LESSON_HOLD_MAX_MS;
+    if (this.calmMs < (making ? LESSON_BUSY_CALM_MS : LESSON_CALM_MS)) return;
     this.calmMs = 0;
     this.showLesson(c.lessonLine, c);
   }
@@ -2701,6 +2866,8 @@ export default class StallScene extends Phaser.Scene {
       for (const d of STALL_PROPS[id] ?? []) {
         const p = machines && d.back ? { ...d, ...d.back, layer: 'wall' } : d;
         const s = addSprite(this, p.key, p.x, p.feet, p.h).setDepth(PROP_DEPTH[p.layer]);
+        if (p.key === 'oyen') this.toys.push({ sprite: s, poke: (t) => this.pokeOyen(t) });
+        if (p.key === 'propBell') this.toys.push({ sprite: s, poke: (t) => this.ringBell(t) });
         if (p.sign) {
           const name = addText(this, p.x + s.displayWidth * 0.1, p.feet - s.displayHeight * 0.38, `${this.owner.name}'s Kopi`, { size: 11, bold: true, color: '#ffe7a8', origin: 0.5 });
           name.setStroke('#4a1a10', 3).setDepth(PROP_DEPTH[p.layer] + 0.1);
@@ -2872,18 +3039,23 @@ export default class StallScene extends Phaser.Scene {
     const items = [];
     // drop: lines that can go when the card is too tall for the screen (the highest number goes first)
     const line = (str, o = {}, gap = 6, x = null, drop = 0) => items.push([addText(this, x ?? cx, 0, str, { size: 13, align: 'center', origin: [x === null ? 0.5 : 0, 0], wrap: cardW - 32, ...o }).setDepth(depth + 2), gap, drop]);
-    line(UI.dayDone.replace('{day}', this.day), { size: 22, bold: true }, 0);
-    line(UI.dayDoneZh, { size: 14, color: '#6b5a50' }, 4);
-    line('★'.repeat(sum.stars) + '☆'.repeat(3 - sum.stars), { size: 26, color: '#e0a21a' }, 6);
+    // the card opens short (stars, money, what's next); the rest waits behind "More" (kid playtest 2026-12-25: "so many words")
+    const short = new Set();
+    const main = (...a) => (line(...a), short.add(items.at(-1)));
+    main(UI.dayDone.replace('{day}', this.day), { size: 22, bold: true }, 0);
+    main(UI.dayDoneZh, { size: 14, color: '#6b5a50' }, 4);
+    main('★'.repeat(sum.stars) + '☆'.repeat(3 - sum.stars), { size: 26, color: '#e0a21a' }, 6);
     const c = sum.counts;
-    line(`${c.served} cup${c.served === 1 ? '' : 's'} · ${c.perfect} perfect · ${c.close} close · ${c.oops} oops${c.walkedOut ? ` · ${c.walkedOut} left` : ''}`, {}, 4);
+    main(`+${formatMoney(sum.money.total)}`, { size: 24, bold: true, color: '#2f7a3a' }, 4);
+    const total = items.at(-1)[0];
+    main(`${c.served} cup${c.served === 1 ? '' : 's'} · ${c.perfect} perfect · ${c.close} close · ${c.oops} oops${c.walkedOut ? ` · ${c.walkedOut} left` : ''}`, {}, 4);
     line(`Sales ${formatMoney(sum.money.sales)}  ·  Tips ${formatMoney(sum.money.tips)}${sum.money.bonus ? `  ·  Bonus ${formatMoney(sum.money.bonus)}` : ''}  ·  Total ${formatMoney(sum.money.total)}`, { bold: true }, 4);
     const today = beforeStars - sum.fame.from;
-    line(`Fame 名气 ${sum.fame.from} → ${sum.fame.to} (${today >= 0 ? '+' : ''}${today} today${starFame ? ` · ★ +${starFame}` : ''})`, { size: 13, color: '#7a4a12', bold: true }, 2);
+    main(`Fame 名气 ${sum.fame.from} → ${sum.fame.to} (${today >= 0 ? '+' : ''}${today} today${starFame ? ` · ★ +${starFame}` : ''})`, { size: 13, color: '#7a4a12', bold: true }, 2);
     const [madePerfect, made] = this.madeCups();
     // the same cups as the line above, said plainly (round 4: "15 cups" next to "13 of 13" read as a bug)
     const byDemo = e.demoServed ? ` · +${e.demoServed} by the demo` : '';
-    line(`Aunty Lim rates your day: ${this.rating}/10 (${madePerfect} of ${made} cups you made perfect${byDemo})`, { size: 12, color: '#7a4a12' }, 4);
+    main(`Aunty Lim rates your day: ${this.rating}/10 (${madePerfect} of ${made} cups you made perfect${byDemo})`, { size: 12, color: '#7a4a12' }, 4);
     // personal bests: the optional chase (a record says so, and cheers)
     const record = (bests.sifu && e.sifu) || (bests.combo && e.bestStreak >= 3);
     const sifuBit = this.day >= TUNING.sifu.fromDay ? `Sifu cups ${e.sifu ?? 0} · best ${bests.best.sifu}` : null;
@@ -2891,8 +3063,8 @@ export default class StallScene extends Phaser.Scene {
     if (sifuBit || comboBit) line([sifuBit, comboBit, record && '★ New best!'].filter(Boolean).join('  ·  '), { size: 12, color: '#c27a12', bold: true }, 8);
     if (record) play('cheer');
     if (e.perkEarned) line(`Your upgrades earned +${formatMoney(e.perkEarned)} today`, { size: 12, color: '#2f7a3a', bold: true }, 6);
-    if (this.goal) line(`🎯 ${this.goal.text}: ${e.goalDone ? `done! +${formatMoney(GOAL_REWARD.cents)} · 名气 +${GOAL_REWARD.fame}` : 'not this time'}`, { size: 12, color: e.goalDone ? '#2f7a3a' : '#6b5a50', bold: true }, 6);
-    if (e.newHeart) line(`${e.newHeart.name} ♥${e.newHeart.n}! See ♥ Regulars in the shop`, { size: 12, color: '#b0405a', bold: true }, 6, null, 5);
+    if (this.goal) main(`🎯 ${this.goal.text}: ${e.goalDone ? `done! +${formatMoney(GOAL_REWARD.cents)} · 名气 +${GOAL_REWARD.fame}` : 'not this time'}`, { size: 12, color: e.goalDone ? '#2f7a3a' : '#6b5a50', bold: true }, 6);
+    if (e.newHeart) main(`${e.newHeart.name} ♥${e.newHeart.n}! See ♥ Regulars in the shop`, { size: 12, color: '#b0405a', bold: true }, 6, null, 5);
     const ROWS = 4;
     const bits = (r) => [r.perfect && `${r.perfect} perfect`, r.close && `${r.close} close`, r.oops && `${r.oops} oops`, r.walkedOut && `${r.walkedOut} left`].filter(Boolean).join(', ');
     sum.perCustomer.slice(0, ROWS).forEach((r, i) => line(`${r.name}: ${bits(r)}`, { size: 12, align: 'left' }, 2, left, i >= 2 ? 4 : 0));
@@ -2905,61 +3077,81 @@ export default class StallScene extends Phaser.Scene {
     line(`Uncle Tan says: ${sum.tip.en}`, { size: 12, color: '#2f7a3a', bold: true, align: 'left' }, 2, left);
     line(sum.tip.zh, { size: 12, color: '#5e4e44', align: 'left' }, 6, left, 6);
     if (sum.quote) line(`${sum.quote.who}: "${sum.quote.line}"`, { size: 12, color: '#7a4a12', align: 'left' }, 6, left, 7);
-    if (gifted) line("Uncle Tan left you his old towel. (It forgives one spill a day.)", { size: 11, color: '#8a5a1e', bold: true }, 6);
+    if (gifted) main("Uncle Tan left you his old towel. (It forgives one spill a day.)", { size: 11, color: '#8a5a1e', bold: true }, 6);
     if (!done) {
       const more = nextCustomerAt(e.fame);
       line(`Tomorrow: up to ${customersForFame(e.fame) + this.perks.extraCustomers} customers${more ? ` · Fame ${more}: one more` : ''}`, { size: 12, color: '#5e4e44' }, 4);
       const goal = goalText(nextGoal(tomorrow));
-      if (goal) line(goal, { size: 12, color: '#2f5f8a', bold: true }, 4);
+      if (goal) main(goal, { size: 14, color: '#2f5f8a', bold: true }, 4);
       // the month so far, and what it's all for
       const ms = MILESTONES.find((m) => e.fame < m);
       if (ms) line(`Next milestone: 名气 ${ms}: ${SHOP.filter((i) => i.tier === ms).length} new things in the shop`, { size: 12, color: '#8a5a1e' }, 4, null, 5);
       const filled = Math.max(1, Math.round((this.day / MONTH_DAYS) * 15)); // 15 blocks: it moves every other day
-      line(`${'▰'.repeat(filled)}${'▱'.repeat(15 - filled)}  Day ${this.day}/${MONTH_DAYS}`, { size: 12, color: '#7a4a12' }, 2);
+      main(`${'▰'.repeat(filled)}${'▱'.repeat(15 - filled)}  Day ${this.day}/${MONTH_DAYS}`, { size: 12, color: '#7a4a12' }, 2);
       // what the month is for (round 5: nothing pointed at the empire)
       line(empireLine(e.fame), { size: 12, color: '#7a4a12', bold: true }, 8);
     }
     const dev = import.meta.env.DEV;
     const chrome = 16 + 8 + 54 + 6 + 30 + 6 + (dev ? 28 + 6 : 0) + 8; // padding and buttons
-    const room = GAME_H - 12;
-    const textH = () => items.reduce((h, [t, gap]) => h + t.height * t.scaleY + gap, 0);
-    // too tall (a busy later day): drop the extras, most optional first, then squeeze what's left
-    while (chrome + textH() > room) {
-      const most = Math.max(...items.map(([, , d]) => d));
-      if (!most) break;
-      const i = items.findLastIndex(([, , d]) => d === most);
-      items[i][0].destroy();
-      items.splice(i, 1);
-    }
-    if (chrome + textH() > room) {
-      items.forEach((it) => (it[1] = Math.min(it[1], 2)));
-      const k = Math.max(0.8, (room - chrome - items.reduce((h, [, g]) => h + g, 0)) / items.reduce((h, [t]) => h + t.height, 0));
-      items.forEach(([t]) => t.setScale(k));
-    }
-    const cardH = chrome + textH();
-    const top = Math.max(6, Math.round((GAME_H - cardH) / 2));
-    this.add.rectangle(cx - cardW / 2, top, cardW, cardH, COLORS.paper).setOrigin(0).setStrokeStyle(2, COLORS.inkHex).setDepth(depth + 1);
-    let y = top + 16;
-    for (const [t, gap] of items) {
-      t.setY(y);
-      y += t.height * t.scaleY + gap;
-    }
-    y += 8;
-    const button = (h, label, onTap, o) => {
-      const b = makeButton(this, cx - 110, y, 220, h, label, onTap, o);
-      b.bg.setDepth(depth + 2).disableInteractive();
-      b.txt.setDepth(depth + 3);
-      this.time.delayedCall(SUMMARY_GRACE_MS, () => b.bg.setInteractive({ useHandCursor: true }));
-      y += h + 6;
-      return b;
+    const detail = items.filter((it) => !short.has(it));
+    const all = [...items];
+    items.splice(0, items.length, ...all.filter((it) => short.has(it)));
+    detail.forEach(([t]) => t.setVisible(false));
+    let card = []; // the paper and its buttons, drawn again when "More" opens
+    const draw = (more) => {
+      const room = GAME_H - 12;
+      const textH = () => items.reduce((h, [t, gap]) => h + t.height * t.scaleY + gap, 0);
+      // too tall (a busy later day): drop the extras, most optional first, then squeeze what's left
+      while (chrome + textH() > room) {
+        const most = Math.max(...items.map(([, , d]) => d));
+        if (!most) break;
+        const i = items.findLastIndex(([, , d]) => d === most);
+        items[i][0].destroy();
+        items.splice(i, 1);
+      }
+      if (chrome + textH() > room) {
+        items.forEach((it) => (it[1] = Math.min(it[1], 2)));
+        const k = Math.max(0.8, (room - chrome - items.reduce((h, [, g]) => h + g, 0)) / items.reduce((h, [t]) => h + t.height, 0));
+        items.forEach(([t]) => t.setScale(k));
+      }
+      const cardH = chrome + textH() + (more ? 0 : 36);
+      const top = Math.max(6, Math.round((GAME_H - cardH) / 2));
+      card.push(this.add.rectangle(cx - cardW / 2, top, cardW, cardH, COLORS.paper).setOrigin(0).setStrokeStyle(2, COLORS.inkHex).setDepth(depth + 1));
+      let y = top + 16;
+      for (const [t, gap] of items) {
+        t.setY(y);
+        y += t.height * t.scaleY + gap;
+      }
+      y += 8;
+      const button = (h, label, onTap, o) => {
+        const b = makeButton(this, cx - 110, y, 220, h, label, onTap, o);
+        b.bg.setDepth(depth + 2).disableInteractive();
+        b.txt.setDepth(depth + 3);
+        card.push(b.bg, b.txt);
+        this.time.delayedCall(more ? 300 : SUMMARY_GRACE_MS, () => b.bg.active && b.bg.setInteractive({ useHandCursor: true }));
+        y += h + 6;
+        return b;
+      };
+      if (done) button(54, 'Month 1 complete  完', () => this.scene.start('Title'), { size: 17, bold: true, fill: 0xbfe3c0 });
+      else if (this.day >= SHOP_FROM_DAY) button(54, 'Night shop ▸  供应商', () => this.toNight(tomorrow), { size: 17, bold: true, fill: 0xbfe3c0 });
+      else button(54, 'Good night ▸  收档', () => this.toNight(tomorrow), { size: 17, bold: true, fill: 0xbfe3c0 });
+      if (!more) {
+        button(30, 'More ▾', () => this.time.delayedCall(0, () => {
+          card.forEach((o) => o.destroy());
+          card = [];
+          detail.forEach(([t]) => t.setVisible(true));
+          items.splice(0, items.length, ...all);
+          draw(true);
+        }), { size: 13 });
+      }
+      button(30, UI.closeStall, () => this.scene.start('Title'), { size: 13 });
+      if (dev) {
+        const copy = button(28, 'Copy playtest notes', () => this.copyNotes(copy), { size: 12 }); // dev builds only
+      }
     };
-    if (done) button(54, 'Month 1 complete  完', () => this.scene.start('Title'), { size: 17, bold: true, fill: 0xbfe3c0 });
-    else if (this.day >= SHOP_FROM_DAY) button(54, 'Night shop ▸  供应商', () => this.toNight(tomorrow), { size: 17, bold: true, fill: 0xbfe3c0 });
-    else button(54, 'Good night ▸  收档', () => this.toNight(tomorrow), { size: 17, bold: true, fill: 0xbfe3c0 });
-    button(30, UI.closeStall, () => this.scene.start('Title'), { size: 13 });
-    if (dev) {
-      const copy = button(28, 'Copy playtest notes', () => this.copyNotes(copy), { size: 12 }); // dev builds only
-    }
+    draw(false);
+    // the day's money counts up
+    this.tweens.addCounter({ from: 0, to: sum.money.total, duration: 900, delay: 250, onUpdate: (tw) => total.active && total.setText(`+${formatMoney(Math.round(tw.getValue()))}`), onComplete: () => (total.active && total.setText(`+${formatMoney(sum.money.total)}`), play('coin')) });
   }
 
   // Night falls (a fade to deep blue), then the night shop opens.
