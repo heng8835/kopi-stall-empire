@@ -60,14 +60,14 @@ Days with no episode are quiet days: pure serving, plus the odd ambient one-line
 ---
 
 ## Prologue · One Month to Try 《一个月的约定》 (opening cutscene, `src/data/opening.js`)
-Plays once before Day 1. Uncle Tan is only heard, or seen as hands and phone messages: his face must stay hidden
+Plays once before Day 1, ten taps (trimmed from 18 on 2026-12-25). Uncle Tan is only heard, or seen as hands and phone messages: his face must stay hidden
 until Day 28 (he is the Rain Uncle).
-- Estate at dawn. **Narrator:** Every estate has one. A corner kopitiam, a kopi stall, and an uncle who knows your order.
+- Estate at dawn. **Narrator:** Every estate has one: a corner kopitiam, and an uncle who knows your order before you say it.
 - Flashback, the back table. **Little {name}:** "Uncle Tan! One day I also want my own kopi stall. Like you!"
-  **Uncle Tan:** "Wah, big dream. Can lah. But study hard first." **Little {name}:** "Promise! Then I come back and make kopi for you."
-- Office. **Narrator:** The office kopi tasted like sadness. The dream was still there, under the spreadsheets.
-- Phone chat. **Uncle Tan:** I retire liao, knee pain. Last time you say want your own stall, still want or not?
-  Come try one month lah, 30 days, after that you decide. **You:** Uncle… OK! I try! **Uncle Tan:** Tomorrow 6am. Oyen hungry.
+  **Uncle Tan:** "Wah, big dream. Can lah. But study hard first."
+- Office. **Narrator:** Years later: an office job. The kopi there tasted like sadness. Then, one night, a message.
+- Phone chat. **Uncle Tan:** I retire liao, knee pain. You still want your own stall?
+  Come try one month lah, 30 days, then you decide. **You:** Uncle… OK! I try! **Uncle Tan:** Tomorrow 6am. Must feed Oyen, the stall cat.
 - Sunrise. {name} rolls up the shutter. One month. Thirty days. Then Day 1.
 
 The one-month trial is why the tin is for Day 30, and it frames the finale's decision.

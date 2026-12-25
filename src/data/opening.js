@@ -10,11 +10,12 @@
 //   owner   true = the player's owner walks in
 //   day     optional big caption with the last line
 // Line text: {name} = Jun / Mei, {owner} = Ah Boy / Ah Girl.
+// Ten taps from the title to the stall (the owner, 2026-12-25; it was 18): tests/opening.test.js holds it there.
 export const OPENING = [
   {
     bg: 'openingDawn',
     title: { ep: '序章 · Prologue', zh: '一个月的约定', en: 'One Month to Try' },
-    lines: ['Every estate has one.', 'A corner kopitiam. A kopi stall. And an uncle who knows your order before you say it.'],
+    lines: ['Every estate has one: a corner kopitiam, and an uncle who knows your order before you say it.'],
   },
   {
     bg: 'openingFlashback',
@@ -22,32 +23,27 @@ export const OPENING = [
       'Twenty years ago. {name} grew up at this back table: homework, kaya toast, and Uncle Tan\'s teh.',
       { who: 'kid', text: 'Uncle Tan! One day I also want my own kopi stall. Like you!' },
       { who: 'uncleTan', text: 'Wah, big dream. Can lah. But study hard first, {owner}.' },
-      { who: 'kid', text: 'Promise! Then I come back and make kopi for you.' },
     ],
   },
   {
     bg: 'openingOffice',
-    lines: ['Years later: a corporate internship.', 'The office kopi tasted like sadness. The dream was still there, somewhere under the spreadsheets.'],
+    lines: ['Years later: an office job. The kopi there tasted like sadness. Then, one night, a message.'],
   },
   {
     bg: 'openingOffice',
     phone: true,
     lines: [
-      'Then, one night, a message.',
       { chat: 'them', text: '{owner}, Uncle retire liao. Knee pain, cannot stand whole day already.' },
-      { chat: 'them', text: 'Last time you say want your own stall. Still want or not?' },
-      { chat: 'them', text: 'Come try one month lah. 30 days. After that you decide.' },
+      { chat: 'them', text: 'You still want your own stall? Come try one month lah. 30 days, then you decide.' },
       { chat: 'me', text: 'Uncle… OK! I try!' },
-      { chat: 'them', text: 'Good. Tomorrow 6am. Oyen hungry.' },
-      { chat: 'me', text: 'Uncle… who is Oyen?' },
-      { chat: 'them', text: 'The stall cat lah! Orange one. He come with the stall. Give him ikan bilis.' },
+      { chat: 'them', text: 'Good. Tomorrow 6am. Must feed Oyen ah, the stall cat. Orange one. He come with the stall.' },
     ],
   },
   {
     bg: 'openingSunrise',
     owner: true,
     day: 'Day 1 · 开档',
-    lines: ['Next morning. 5:58am.', '{name} rolls up the shutter. One month. Thirty days.'],
+    lines: ['Next morning, 5:58am. {name} rolls up the shutter. One month. Thirty days.'],
   },
 ];
 
